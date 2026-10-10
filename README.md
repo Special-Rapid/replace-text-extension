@@ -30,12 +30,12 @@ Chrome 系ブラウザ向けの、表示中ページのテキストを置換す�
 
 ## 簡易テスト
 
-- `node tests/shared.test.js`
+- `node tests/shared.test.cts`
 - `node tests/editable.test.js`
 
 ## 段階的なTypeScript移行
 
-URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。共有置換の編集元は `src/shared/text-replacer.ts` です。他の4本の手書きJSは後続の移行対象です。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
+URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。共有置換の編集元は `src/shared/text-replacer.ts` です。共有回帰テストの編集元は `tests/shared.test.cts` で、NodeのCommonJSとして直接実行します。他の3本の手書きJSは後続の移行対象です。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
 
 Node 22.18以降で開発用の依存をインストールして確認します。
 

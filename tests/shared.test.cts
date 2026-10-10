@@ -1,5 +1,5 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const fs: typeof import("node:fs") = require("node:fs");
 
 globalThis.URL = URL;
 
@@ -177,6 +177,7 @@ const normalizedLegacyRule = shared.normalizeRule({
   findText: "Foo",
   replaceText: "bar",
 });
+assert.ok(normalizedLegacyRule);
 assert.equal(normalizedLegacyRule.caseSensitive, true);
 assert.equal(normalizedLegacyRule.matchAllUrls, true);
 
@@ -185,4 +186,4 @@ assert.equal(emptyRule.caseSensitive, false);
 assert.equal(emptyRule.matchAllUrls, true);
 assert.deepEqual(emptyRule.urlPatterns, []);
 
-console.log("shared.test.js passed");
+console.log("shared.test.cts passed");
