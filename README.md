@@ -35,7 +35,7 @@ Chrome 系ブラウザ向けの、表示中ページのテキストを置換す�
 
 ## 段階的なTypeScript移行
 
-URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。共有置換の編集元は `src/shared/text-replacer.ts` です。共有・editable回帰テストの編集元は `tests/shared.test.cts` と `tests/editable.test.cts` で、NodeのCommonJSとして直接実行します。optionsの編集元は `options.ts`、Chromeが読む `options.js` は固定生成物です。残る手書きJSは `src/content-script.js` です。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
+URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。共有置換の編集元は `src/shared/text-replacer.ts` です。共有・editable回帰テストの編集元は `tests/shared.test.cts` と `tests/editable.test.cts` で、NodeのCommonJSとして直接実行します。optionsの編集元は `options.ts`、Chromeが読む `options.js` は固定生成物です。content-scriptの編集元は `src/content-script.ts`、Chromeが読む `src/content-script.js` は固定生成物です。製品scriptと既存回帰テストはすべてTypeScriptを編集元にします。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
 
 Node 22.18以降で開発用の依存をインストールして確認します。
 
@@ -43,6 +43,7 @@ Node 22.18以降で開発用の依存をインストールして確認します�
 npm ci --ignore-scripts
 npm run build:shared
 npm run build:options
+npm run build:content
 npm run check
 ```
 
@@ -68,3 +69,5 @@ npm run check
 置換・URL・選択位置・入力type・editable境界の回帰テストをstrict検査して実行します。画面やmanifestを変更せず、Chrome拡張の実機受入は別途残します。
 
 optionsの型検査は `tsconfig.options.json`、固定生成は `build-options.mts` で行います。共有2件の型宣言を参照しますが、更新先はrootの `options.js` だけです。DOMの型接続は同梱 `options.html` の固定ID・template内selectorに対応し、任意DOMのruntime検証を追加していません。既存保存payloadはルールIDを省略し、保存後の正規化で補います。
+
+content-scriptの型検査は `tsconfig.content.json`、固定生成は `build-content.mts` で行い、共有3件の型を参照して `src/content-script.js` だけを更新します。Node状態・フォーム状態・選択位置・タイマーを型で表し、既存DOM guardを維持します。history wrapperは既存の `arguments` をそのまま渡し、型接続だけを加えています。storage変更通知の値は `unknown` のまま正規化します。実Chromeの注入・IME・選択位置・SPAの受入は未確認です。
