@@ -35,7 +35,7 @@ Chrome 系ブラウザ向けの、表示中ページのテキストを置換す�
 
 ## 段階的なTypeScript移行
 
-URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。他の5本の手書きJSは後続の移行対象です。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
+URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。共有置換の編集元は `src/shared/text-replacer.ts` です。他の4本の手書きJSは後続の移行対象です。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
 
 Node 22.18以降で開発用の依存をインストールして確認します。
 
@@ -45,7 +45,7 @@ npm run build:shared
 npm run check
 ```
 
-`build:shared` はstrict型検査を通した `match-pattern.ts` と `settings.ts` の2ファイルだけを一時領域へコンパイルし、生成JSを更新します。`check:generated` は同じ生成結果とのbyte一致を検査し、生成物の直接編集を検出します。既存classic scriptの実行モードを維持するため、ブラウザー用コンパイラーの `alwaysStrict` だけは `false` とし、他のstrict検査は有効にしています。生成JSを手で編集せず、TSと生成物を一緒に確認してください。
+`build:shared` はstrict型検査を通した `match-pattern.ts`、`settings.ts`、`text-replacer.ts` の3ファイルだけを一時領域へコンパイルし、生成JSを更新します。`check:generated` は同じ生成結果とのbyte一致を検査し、生成物の直接編集を検出します。既存classic scriptの実行モードを維持するため、ブラウザー用コンパイラーの `alwaysStrict` だけは `false` とし、他のstrict検査は有効にしています。生成JSを手で編集せず、TSと生成物を一緒に確認してください。
 
 既存ローカルソースを保全したGit baselineがあり、型移行の変更は別のレビュー対象として管理します。[親Issue #1](https://github.com/Special-Rapid/replace-text-extension/issues/1) に全体の移行範囲、[Issue #2](https://github.com/Special-Rapid/replace-text-extension/issues/2) にこのURLパターン判定の受入条件を記録し、作業branchとPRはIssueのDevelopmentへ関連付けます。ローカルの作業記録とreview manifestは公開対象へ含めません。Chromeへのインストール・ストア公開・権限変更はこの型移行に含みません。
 
@@ -56,4 +56,12 @@ npm run check
 
 入力は `unknown` とし、既存のobject・array・文字列・boolean確認を維持します。型assertionは、その確認後のプロパティ読取り、確認済みarrayとprimitive、`filter(Boolean)` がrule/nullからnullを除く箇所に限定しています。新しいruntime検証を追加したものではなく、任意getterやProxyを安全な保存データと保証するものでもありません。
 
-`loadSettings` はChrome storageから読んだ値を正規化し、`saveSettings` は正規化後の設定1件を保存して同じ値を返します。Chrome APIの失敗は従前どおり呼出元へ伝播します。型検査は生成tool・共有処理と設定回帰テストを含み、生成一致は2件を確認します。Chrome実機・Store公開は別の受入です。
+`loadSettings` はChrome storageから読んだ値を正規化し、`saveSettings` は正規化後の設定1件を保存して同じ値を返します。Chrome APIの失敗は従前どおり呼出元へ伝播します。型検査は生成tool・共有処理と設定回帰テストを含み、生成一致は3件を確認します。Chrome実機・Store公開は別の受入です。
+
+## 共有置換と選択位置の型契約
+
+[Issue #6](https://github.com/Special-Rapid/replace-text-extension/issues/6) は `text-replacer.ts` を編集元とし、classic `text-replacer.js` と `TextReplaceEngine` のAPIを維持する移行です。ルールの省略値、null要素、URL適用範囲、literal置換、ASCIIのみの大小文字変換、DOM対象とcontenteditableのfalse境界、選択offset mapの既存挙動を保ちます。
+
+ルール型は既存の省略可能な文字列・boolean・URL配列の契約を表し、保存入力の正規化は引き続きsettingsが担当します。DOM型は実Node/HTMLElementとEventTargetの既存guardに対応し、assertionは非標準targetのプロパティ読取りとinstanceof確認後の親elementに限ります。型は任意のgetter・Proxyや不正なルールのruntime安全性を保証しません。`applyRulesToText` は文字列を変換し、null/undefinedをそのまま返す呼出し契約です。
+
+置換・URL・選択位置・入力type・editable境界の回帰テストをstrict検査して実行します。画面やmanifestを変更せず、Chrome拡張の実機受入は別途残します。

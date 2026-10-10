@@ -21,10 +21,10 @@ const config = ts.readConfigFile(configPath, ts.sys.readFile);
 if (config.error) throw new Error(format([config.error]));
 const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
 if (parsed.errors.length) throw new Error(format(parsed.errors));
-const modules = ["match-pattern", "settings"];
+const modules = ["match-pattern", "settings", "text-replacer"];
 const sources = modules.map((name) => join(root, `src/shared/${name}.ts`));
 if (parsed.fileNames.length !== sources.length || parsed.fileNames.some((name, index) => name !== sources[index])) {
-  throw new Error("この段階の生成対象は match-pattern.ts と settings.ts だけです。");
+  throw new Error("この段階の生成対象は match-pattern.ts、settings.ts、text-replacer.ts だけです。");
 }
 const temporary = await mkdtemp(join(tmpdir(), "text-replace-typescript-"));
 try {
@@ -57,7 +57,7 @@ try {
       await writeFile(output.destination, output.generated);
     }
   }
-  console.log(check ? "生成JS2件の一致確認PASS" : "match-pattern.jsとsettings.jsを生成しました");
+  console.log(check ? "生成JS3件の一致確認PASS" : "共有JS3件を生成しました");
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }

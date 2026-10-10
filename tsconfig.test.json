@@ -17,6 +17,9 @@
   },
   "files": [
     "src/shared/settings.ts",
-    "tests/settings.test.mts"
+    "tests/settings.test.mts",
+    "src/shared/match-pattern.ts",
+    "src/shared/text-replacer.ts",
+    "tests/text-replacer.test.mts"
   ]
 }

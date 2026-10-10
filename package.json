@@ -4,7 +4,7 @@
     "typecheck": "tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.tools.json && tsc -p tsconfig.test.json",
     "build:shared": "node build-shared.mts",
     "check:generated": "node build-shared.mts --check",
-    "test": "node tests/shared.test.js && node tests/editable.test.js && node --test tests/settings.test.mts",
+    "test": "node tests/shared.test.js && node tests/editable.test.js && node --test tests/settings.test.mts tests/text-replacer.test.mts",
     "check": "npm run typecheck && npm run check:generated && npm test"
   },
   "devDependencies": {
