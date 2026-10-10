@@ -14,6 +14,7 @@
     "skipLibCheck": true
   },
   "files": [
-    "build-shared.mts"
+    "build-shared.mts",
+    "build-options.mts"
   ]
 }

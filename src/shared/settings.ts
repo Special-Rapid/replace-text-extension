@@ -9,6 +9,8 @@ type TextReplaceRule = {
   caseSensitive: boolean;
 };
 type TextReplaceSettings = { version: 1; rules: TextReplaceRule[] };
+// optionsの既存保存payloadはIDを省略し、保存後normalizeで補う。
+type TextReplaceSavedSettings = { version: 1; rules: Omit<TextReplaceRule, "id">[] };
 // 既存object確認後のプロパティ読取りだけを表す。値はunknownのまま検査する。
 type SettingsInputObject = { rules?: unknown };
 type RuleInputObject = {
@@ -25,7 +27,7 @@ type RuleInputObject = {
 declare var chrome: {
   storage: { local: {
     get(key: "settings"): Promise<{ settings?: unknown }>;
-    set(values: { settings: TextReplaceSettings }): Promise<void>;
+    set(values: { settings: TextReplaceSettings | TextReplaceSavedSettings }): Promise<void>;
   } };
 };
 type TextReplaceSharedApi = {
