@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Text Replace Extension",
+  "version": "0.1.0",
+  "description": "Replace configured text on matching websites.",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "src/shared/match-pattern.js",
+        "src/shared/settings.js",
+        "src/shared/text-replacer.js",
+        "src/content-script.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
