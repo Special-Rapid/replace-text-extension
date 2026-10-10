@@ -1,7 +1,16 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
+// CommonJS実行を保ち、型検査時だけ独立moduleとして扱う。
+export type {};
+
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const fs: typeof import("node:fs") = require("node:fs");
 
 class FakeElement {
+  declare tagName: string;
+  declare parentElement: FakeElement | null;
+  declare attributes: Map<string, string>;
+  declare isContentEditable: boolean;
+  declare readOnly: boolean;
+  declare disabled: boolean;
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
     this.parentElement = null;
@@ -11,24 +20,24 @@ class FakeElement {
     this.disabled = false;
   }
 
-  setAttribute(name, value) {
+  setAttribute(name: string, value: unknown) {
     this.attributes.set(name, String(value));
     if (name === "contenteditable") {
       this.isContentEditable = String(value).toLowerCase() !== "false";
     }
   }
 
-  getAttribute(name) {
-    return this.attributes.has(name) ? this.attributes.get(name) : null;
+  getAttribute(name: string): string | null {
+    return this.attributes.has(name) ? this.attributes.get(name)! : null;
   }
 
-  closest(selector) {
+  closest(selector: string): FakeElement | null {
     const tagNames = selector
       .split(",")
       .map((item) => item.trim().toUpperCase())
       .filter(Boolean);
 
-    let current = this;
+    let current: FakeElement | null = this;
     while (current) {
       if (tagNames.includes(current.tagName)) {
         return current;
@@ -42,6 +51,7 @@ class FakeElement {
 }
 
 class FakeInputElement extends FakeElement {
+  declare type: string;
   constructor(type = "text") {
     super("input");
     this.type = type;
@@ -54,11 +64,12 @@ class FakeTextAreaElement extends FakeElement {
   }
 }
 
-globalThis.Node = { TEXT_NODE: 3 };
-globalThis.HTMLElement = FakeElement;
-globalThis.Element = FakeElement;
-globalThis.HTMLInputElement = FakeInputElement;
-globalThis.HTMLTextAreaElement = FakeTextAreaElement;
+// 合成DOMのconstructor接続だけに型変換を限定。実ブラウザーDOMの証明ではない。
+globalThis.Node = { TEXT_NODE: 3 } as unknown as typeof Node;
+globalThis.HTMLElement = FakeElement as unknown as typeof HTMLElement;
+globalThis.Element = FakeElement as unknown as typeof Element;
+globalThis.HTMLInputElement = FakeInputElement as unknown as typeof HTMLInputElement;
+globalThis.HTMLTextAreaElement = FakeTextAreaElement as unknown as typeof HTMLTextAreaElement;
 
 eval(fs.readFileSync("src/shared/text-replacer.js", "utf8"));
 
@@ -95,11 +106,11 @@ const rules = [
   },
 ];
 
-assert.equal(replaceEngine.isEligibleEditableRoot(editableRoot), true);
-assert.equal(replaceEngine.isEligibleEditableRoot(skippedEditable), false);
-assert.equal(replaceEngine.getEditableRoot(editableChild), editableRoot);
-assert.equal(replaceEngine.getEditableRoot(textNode), editableRoot);
-assert.equal(replaceEngine.getEditableRoot(nestedFalseChild), null);
+assert.equal(replaceEngine.isEligibleEditableRoot(editableRoot as unknown as EventTarget), true);
+assert.equal(replaceEngine.isEligibleEditableRoot(skippedEditable as unknown as EventTarget), false);
+assert.equal(replaceEngine.getEditableRoot(editableChild as unknown as EventTarget), editableRoot);
+assert.equal(replaceEngine.getEditableRoot(textNode as unknown as EventTarget), editableRoot);
+assert.equal(replaceEngine.getEditableRoot(nestedFalseChild as unknown as EventTarget), null);
 assert.equal(replaceEngine.transformOffset("foo tail", 3, rules), 6);
 
-console.log("editable.test.js passed");
+console.log("editable.test.cts passed");
