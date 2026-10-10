@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.tools.json",
+    "build:shared": "node build-shared.mts",
+    "check:generated": "node build-shared.mts --check",
+    "test": "node tests/shared.test.js && node tests/editable.test.js",
+    "check": "npm run typecheck && npm run check:generated && npm test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.5"
+  }
+}
