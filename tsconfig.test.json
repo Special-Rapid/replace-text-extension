@@ -21,6 +21,7 @@
     "src/shared/match-pattern.ts",
     "src/shared/text-replacer.ts",
     "tests/text-replacer.test.mts",
-    "tests/shared.test.cts"
+    "tests/shared.test.cts",
+    "tests/editable.test.cts"
   ]
 }
