@@ -32,3 +32,19 @@ Chrome 系ブラウザ向けの、表示中ページのテキストを置換す�
 
 - `node tests/shared.test.js`
 - `node tests/editable.test.js`
+
+## 段階的なTypeScript移行
+
+URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。他の6本の手書きJSは後続の移行対象です。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
+
+Node 22.18以降で開発用の依存をインストールして確認します。
+
+```sh
+npm ci --ignore-scripts
+npm run build:shared
+npm run check
+```
+
+`build:shared` はstrict型検査を通した1ファイルだけを一時領域へコンパイルし、生成JSを更新します。`check:generated` は同じ生成結果とのbyte一致を検査し、生成物の直接編集を検出します。既存classic scriptの実行モードを維持するため、ブラウザー用コンパイラーの `alwaysStrict` だけは `false` とし、他のstrict検査は有効にしています。生成JSを手で編集せず、TSと生成物を一緒に確認してください。
+
+既存ローカルソースを保全したGit baselineがあり、型移行の変更は別のレビュー対象として管理します。[親Issue #1](https://github.com/Special-Rapid/replace-text-extension/issues/1) に全体の移行範囲、[Issue #2](https://github.com/Special-Rapid/replace-text-extension/issues/2) にこのURLパターン判定の受入条件を記録し、作業branchとPRはIssueのDevelopmentへ関連付けます。ローカルの作業記録とreview manifestは公開対象へ含めません。Chromeへのインストール・ストア公開・権限変更はこの型移行に含みません。
