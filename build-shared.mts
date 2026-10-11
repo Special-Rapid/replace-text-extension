@@ -21,8 +21,10 @@ const config = ts.readConfigFile(configPath, ts.sys.readFile);
 if (config.error) throw new Error(format([config.error]));
 const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
 if (parsed.errors.length) throw new Error(format(parsed.errors));
-if (parsed.fileNames.length !== 1 || parsed.fileNames[0] !== join(root, "src/shared/match-pattern.ts")) {
-  throw new Error("この段階の生成対象は match-pattern.ts だけです。");
+const modules = ["match-pattern", "settings"];
+const sources = modules.map((name) => join(root, `src/shared/${name}.ts`));
+if (parsed.fileNames.length !== sources.length || parsed.fileNames.some((name, index) => name !== sources[index])) {
+  throw new Error("この段階の生成対象は match-pattern.ts と settings.ts だけです。");
 }
 const temporary = await mkdtemp(join(tmpdir(), "text-replace-typescript-"));
 try {
@@ -40,16 +42,22 @@ try {
   if (result.emitSkipped || result.diagnostics.some((item) => item.category === ts.DiagnosticCategory.Error)) {
     throw new Error(format(result.diagnostics));
   }
-  const generated = await readFile(join(temporary, "match-pattern.js"));
-  const destination = join(root, "src/shared/match-pattern.js");
-  if (check) {
-    if (!generated.equals(await readFile(destination))) {
-      throw new Error("生成JSがTypeScript正本と一致しません。npm run build:shared で再生成してください。");
+  // 全出力の読取りが成功してから比較・更新する。
+  const outputs = await Promise.all(modules.map(async (name) => ({
+    name,
+    generated: await readFile(join(temporary, `${name}.js`)),
+    destination: join(root, `src/shared/${name}.js`),
+  })));
+  for (const output of outputs) {
+    if (check) {
+      if (!output.generated.equals(await readFile(output.destination))) {
+        throw new Error(`${output.name}.jsがTypeScript正本と一致しません。npm run build:shared で再生成してください。`);
+      }
+    } else {
+      await writeFile(output.destination, output.generated);
     }
-  } else {
-    await writeFile(destination, generated);
   }
-  console.log(check ? "生成JSの一致確認PASS" : "match-pattern.jsを生成しました");
+  console.log(check ? "生成JS2件の一致確認PASS" : "match-pattern.jsとsettings.jsを生成しました");
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }

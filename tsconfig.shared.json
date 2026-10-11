@@ -13,6 +13,7 @@
     "noEmitOnError": true
   },
   "files": [
-    "src/shared/match-pattern.ts"
+    "src/shared/match-pattern.ts",
+    "src/shared/settings.ts"
   ]
 }
