@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.shared.json",
+  "compilerOptions": {
+    "rootDir": "."
+  },
+  "files": [
+    "src/shared/match-pattern.ts",
+    "src/shared/settings.ts",
+    "options.ts"
+  ]
+}
