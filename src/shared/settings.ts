@@ -28,6 +28,8 @@ declare var chrome: {
   storage: { local: {
     get(key: "settings"): Promise<{ settings?: unknown }>;
     set(values: { settings: TextReplaceSettings | TextReplaceSavedSettings }): Promise<void>;
+  }; onChanged: {
+    addListener(callback: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, areaName: string) => void): void;
   } };
 };
 type TextReplaceSharedApi = {

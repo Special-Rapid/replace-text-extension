@@ -1,12 +1,13 @@
 {
   "private": true,
   "scripts": {
-    "typecheck": "tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.tools.json && tsc -p tsconfig.test.json && tsc -p tsconfig.options.json --noEmit",
+    "typecheck": "tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.tools.json && tsc -p tsconfig.test.json && tsc -p tsconfig.options.json --noEmit && tsc -p tsconfig.content.json --noEmit",
     "build:shared": "node build-shared.mts",
-    "check:generated": "node build-shared.mts --check && node build-options.mts --check",
+    "check:generated": "node build-shared.mts --check && node build-options.mts --check && node build-content.mts --check",
     "test": "node tests/shared.test.cts && node tests/editable.test.cts && node --test tests/settings.test.mts tests/text-replacer.test.mts",
     "check": "npm run typecheck && npm run check:generated && npm test",
-    "build:options": "node build-options.mts"
+    "build:options": "node build-options.mts",
+    "build:content": "node build-content.mts"
   },
   "devDependencies": {
     "typescript": "5.9.3",

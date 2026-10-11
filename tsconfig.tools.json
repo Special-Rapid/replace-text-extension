@@ -15,6 +15,7 @@
   },
   "files": [
     "build-shared.mts",
-    "build-options.mts"
+    "build-options.mts",
+    "build-content.mts"
   ]
 }
