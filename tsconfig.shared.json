@@ -14,6 +14,7 @@
   },
   "files": [
     "src/shared/match-pattern.ts",
-    "src/shared/settings.ts"
+    "src/shared/settings.ts",
+    "src/shared/text-replacer.ts"
   ]
 }
