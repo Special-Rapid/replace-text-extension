@@ -281,3 +281,20 @@ textarea {
     justify-content: start;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .primary-button,
+  .secondary-button,
+  .rule-actions button,
+  .status-message {
+    transition: none;
+    transform: none;
+  }
+
+  .primary-button:hover,
+  .secondary-button:hover,
+  .rule-actions button:hover,
+  .status-message.is-visible {
+    transform: none;
+  }
+}
