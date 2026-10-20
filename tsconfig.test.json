@@ -22,6 +22,7 @@
     "src/shared/text-replacer.ts",
     "tests/text-replacer.test.mts",
     "tests/shared.test.cts",
-    "tests/editable.test.cts"
+    "tests/editable.test.cts",
+    "tests/options.test.mts"
   ]
 }

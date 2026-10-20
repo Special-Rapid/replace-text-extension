@@ -1,43 +1,45 @@
+[日本語](README-ja.md)
+
 # Text Replace Extension
 
-Chrome 系ブラウザ向けの、表示中ページのテキストを置換する拡張機能です。
+A Chrome-compatible browser extension that replaces text on the current page.
 
-## できること
+## Features
 
-- options 画面で置換ルールを管理
-- ルールごとに `matchAllUrls` を切り替え、全サイト適用か URL パターン適用かを選べる
-- `matchAllUrls` を無効にしたルールでは対象 URL パターンを指定できる
-- 一致したページで表示テキストを部分一致置換
-- ルールごとに `caseSensitive` を切り替えられる
-- `input[type=text|search|email|url|tel]` と `textarea` の値も対象
-- `contenteditable` ベースの入力欄にも追従
-- SPA の URL 変化と動的 DOM 追加を再評価
+- Manage replacement rules on the options page.
+- Use `matchAllUrls` per rule to choose all sites or specific URL patterns.
+- Configure target URL patterns when `matchAllUrls` is disabled.
+- Replace matching substrings in visible page text.
+- Configure `caseSensitive` per rule.
+- Include values in `input[type=text|search|email|url|tel]` and `textarea`.
+- Follow edits in `contenteditable` fields.
+- Reevaluate SPA URL changes and dynamically added DOM content.
 
-## 読み込み方法
+## Load the extension
 
-1. Chrome の `chrome://extensions` を開く
-2. 「デベロッパーモード」を有効にする
-3. 「パッケージ化されていない拡張機能を読み込む」を選ぶ
-4. このディレクトリを指定する
+1. Open `chrome://extensions` in Chrome.
+2. Enable Developer mode.
+3. Select **Load unpacked**.
+4. Choose this directory.
 
-## メモ
+## Notes
 
-- `host_permissions` と `content_scripts` は `"<all_urls>"` を使っています
-- 新規ルールの `matchAllUrls` は既定で `true` です
-- 既存ルールに `matchAllUrls` がない場合も `true` に正規化されます
-- `matchAllUrls` が有効なルールは全サイトで適用され、無効なルールだけが保存された URL パターンで判定されます
-- `caseSensitive` の既存挙動と、保存成功メッセージの 3000ms 自動消去はそのままです
+- `host_permissions` and `content_scripts` use `"<all_urls>"`.
+- New rules default to `matchAllUrls: true`.
+- Existing rules without `matchAllUrls` also normalize to `true`.
+- Rules with `matchAllUrls` apply to every site; only rules with it disabled use their saved URL patterns.
+- Existing `caseSensitive` behavior and the 3000ms automatic dismissal of save-success messages are preserved.
 
-## 簡易テスト
+## Quick tests
 
 - `node tests/shared.test.cts`
 - `node tests/editable.test.cts`
 
-## 段階的なTypeScript移行
+## Incremental TypeScript migration
 
-URLパターン判定の編集元は `src/shared/match-pattern.ts` です。Chromeが読む `src/shared/match-pattern.js` は生成物で、manifestと既存のglobal API・読み込み順を維持します。共有設定の編集元は `src/shared/settings.ts` です。共有置換の編集元は `src/shared/text-replacer.ts` です。共有・editable回帰テストの編集元は `tests/shared.test.cts` と `tests/editable.test.cts` で、NodeのCommonJSとして直接実行します。optionsの編集元は `options.ts`、Chromeが読む `options.js` は固定生成物です。content-scriptの編集元は `src/content-script.ts`、Chromeが読む `src/content-script.js` は固定生成物です。製品scriptと既存回帰テストはすべてTypeScriptを編集元にします。型は呼び出し契約を検査するもので、外部入力のruntime検証を追加したものではありません。
+Edit URL-pattern matching in [`src/shared/match-pattern.ts`](src/shared/match-pattern.ts). Chrome loads its generated `src/shared/match-pattern.js`; the manifest, existing global API, and script order are preserved. Shared settings are authored in [`src/shared/settings.ts`](src/shared/settings.ts), and shared replacement logic in [`src/shared/text-replacer.ts`](src/shared/text-replacer.ts). The shared and editable regression tests are authored in `tests/shared.test.cts` and `tests/editable.test.cts` and run directly as Node CommonJS. The options source is [`options.ts`](options.ts), with fixed generated output `options.js`. The content-script source is [`src/content-script.ts`](src/content-script.ts), with fixed generated output `src/content-script.js`. All product scripts and existing regression tests use TypeScript as their editable source. Types check call contracts; they do not add runtime validation of external input.
 
-Node 22.18以降で開発用の依存をインストールして確認します。
+Install development dependencies and check with Node 22.18 or later:
 
 ```sh
 npm ci --ignore-scripts
@@ -47,27 +49,42 @@ npm run build:content
 npm run check
 ```
 
-`build:shared` はstrict型検査を通した `match-pattern.ts`、`settings.ts`、`text-replacer.ts` の3ファイルだけを一時領域へコンパイルし、生成JSを更新します。`check:generated` は同じ生成結果とのbyte一致を検査し、生成物の直接編集を検出します。既存classic scriptの実行モードを維持するため、ブラウザー用コンパイラーの `alwaysStrict` だけは `false` とし、他のstrict検査は有効にしています。生成JSを手で編集せず、TSと生成物を一緒に確認してください。
+`build:shared` strictly checks and compiles only `match-pattern.ts`, `settings.ts`, and `text-replacer.ts` into a temporary directory before updating their generated JS. `check:generated` compares those outputs byte for byte and detects direct edits to generated files. Only `alwaysStrict` is `false` for browser compilation to preserve classic-script execution; other strict checks remain enabled. Edit TS sources and inspect them together with generated output.
 
-既存ローカルソースを保全したGit baselineがあり、型移行の変更は別のレビュー対象として管理します。[親Issue #1](https://github.com/Special-Rapid/replace-text-extension/issues/1) に全体の移行範囲、[Issue #2](https://github.com/Special-Rapid/replace-text-extension/issues/2) にこのURLパターン判定の受入条件を記録し、作業branchとPRはIssueのDevelopmentへ関連付けます。ローカルの作業記録とreview manifestは公開対象へ含めません。Chromeへのインストール・ストア公開・権限変更はこの型移行に含みません。
+A Git baseline preserves the original local sources; migration changes are reviewed separately. [Parent Issue #1](https://github.com/Special-Rapid/replace-text-extension/issues/1) records the overall migration scope, and [Issue #2](https://github.com/Special-Rapid/replace-text-extension/issues/2) records URL-pattern acceptance criteria. Working branches and PRs are linked through Issue Development. Local work records and review manifests are excluded from publication. Chrome installation, Store publication, and permission changes are outside this migration.
 
+## Shared settings types and storage contract
 
-## 共有設定の型と保存契約
+[Issue #4](https://github.com/Special-Rapid/replace-text-extension/issues/4) covers shared settings migration. `settings.ts` generates the classic `settings.js` consumed by Chrome. The `TextReplaceShared` API, `settings` key, settings version 1, existing defaults, and saved format remain unchanged. New rules retain `caseSensitive: false`, while omitted values in older rules retain the previous `true` default.
 
-[Issue #4](https://github.com/Special-Rapid/replace-text-extension/issues/4) は共有設定処理の移行です。`settings.ts` からChromeが読むclassic `settings.js` を生成し、`TextReplaceShared` のAPI、`settings` key、設定version 1、既存の省略値と保存形式を維持します。新規ルールの `caseSensitive: false` と旧ルールの省略時 `true` は従前どおりです。
+Input is `unknown`, and existing checks for objects, arrays, strings, and booleans remain. Type assertions are limited to property reads after these checks, checked arrays and primitives, and the `filter(Boolean)` removal of null from rule/null values. They do not add runtime validation or guarantee that arbitrary getters or Proxies are safe stored data.
 
-入力は `unknown` とし、既存のobject・array・文字列・boolean確認を維持します。型assertionは、その確認後のプロパティ読取り、確認済みarrayとprimitive、`filter(Boolean)` がrule/nullからnullを除く箇所に限定しています。新しいruntime検証を追加したものではなく、任意getterやProxyを安全な保存データと保証するものでもありません。
+`loadSettings` reads and normalizes Chrome storage. `saveSettings` stores one normalized settings value and returns it. Chrome API failures continue to propagate to callers. Type checks include generation tools, shared processing, and settings regression tests; generation checks cover three shared outputs. Real Chrome and Store acceptance remain separate.
 
-`loadSettings` はChrome storageから読んだ値を正規化し、`saveSettings` は正規化後の設定1件を保存して同じ値を返します。Chrome APIの失敗は従前どおり呼出元へ伝播します。型検査は生成tool・共有処理と設定回帰テストを含み、生成一致は3件を確認します。Chrome実機・Store公開は別の受入です。
+## Shared replacement and selection types
 
-## 共有置換と選択位置の型契約
+[Issue #6](https://github.com/Special-Rapid/replace-text-extension/issues/6) makes `text-replacer.ts` the editable source while retaining classic `text-replacer.js` and the `TextReplaceEngine` API. Existing rule defaults, null entries, URL scope, literal replacement, ASCII-only case folding, DOM targets, `contenteditable=false` boundaries, and selection-offset mapping are preserved.
 
-[Issue #6](https://github.com/Special-Rapid/replace-text-extension/issues/6) は `text-replacer.ts` を編集元とし、classic `text-replacer.js` と `TextReplaceEngine` のAPIを維持する移行です。ルールの省略値、null要素、URL適用範囲、literal置換、ASCIIのみの大小文字変換、DOM対象とcontenteditableのfalse境界、選択offset mapの既存挙動を保ちます。
+Rule types express the existing optional string, boolean, and URL-array contract; settings still normalizes saved input. DOM types correspond to existing Node/HTMLElement and EventTarget guards. Assertions are limited to nonstandard target property reads and parent elements after `instanceof` checks. Types do not guarantee runtime safety for arbitrary getters, Proxies, or malformed rules. `applyRulesToText` transforms strings and preserves null/undefined according to its call contract.
 
-ルール型は既存の省略可能な文字列・boolean・URL配列の契約を表し、保存入力の正規化は引き続きsettingsが担当します。DOM型は実Node/HTMLElementとEventTargetの既存guardに対応し、assertionは非標準targetのプロパティ読取りとinstanceof確認後の親elementに限ります。型は任意のgetter・Proxyや不正なルールのruntime安全性を保証しません。`applyRulesToText` は文字列を変換し、null/undefinedをそのまま返す呼出し契約です。
+Replacement, URL, selection, input-type, and editable-boundary regressions are strictly checked and executed. The screen and manifest are unchanged by that migration; real Chrome extension acceptance remains separate.
 
-置換・URL・選択位置・入力type・editable境界の回帰テストをstrict検査して実行します。画面やmanifestを変更せず、Chrome拡張の実機受入は別途残します。
+Options types are checked with `tsconfig.options.json` and fixed generation with `build-options.mts`. Shared declarations are referenced, but only root `options.js` is updated. DOM typing corresponds to fixed IDs and template selectors in bundled `options.html`; arbitrary DOM runtime validation is not added. Existing saved payloads omit rule IDs, which normalization restores after saving.
 
-optionsの型検査は `tsconfig.options.json`、固定生成は `build-options.mts` で行います。共有2件の型宣言を参照しますが、更新先はrootの `options.js` だけです。DOMの型接続は同梱 `options.html` の固定ID・template内selectorに対応し、任意DOMのruntime検証を追加していません。既存保存payloadはルールIDを省略し、保存後の正規化で補います。
+Content-script types are checked with `tsconfig.content.json` and fixed generation with `build-content.mts`. It references the three shared modules and updates only `src/content-script.js`. Types represent Node state, form state, selections, and timers while retaining existing DOM guards. History wrappers forward the existing `arguments` unchanged, adding only type connections. Storage-change values remain `unknown` until normalization. Real Chrome injection, IME, selections, and SPA acceptance remain unverified.
 
-content-scriptの型検査は `tsconfig.content.json`、固定生成は `build-content.mts` で行い、共有3件の型を参照して `src/content-script.js` だけを更新します。Node状態・フォーム状態・選択位置・タイマーを型で表し、既存DOM guardを維持します。history wrapperは既存の `arguments` をそのまま渡し、型接続だけを加えています。storage変更通知の値は `unknown` のまま正規化します。実Chromeの注入・IME・選択位置・SPAの受入は未確認です。
+## Protect saving after a settings-load failure
+
+Rule addition and saving remain disabled until initial loading, normalization, and rendering all succeed. Handlers check the same condition so a failed read cannot become an empty-settings write. Loading displays a status, and failure asks the user to reload the page. Editing and saving resume only after a manual reload succeeds in that new document. Saving legitimately empty settings remains supported.
+
+The authoritative store is the single `chrome.storage.local.settings` value. This protection covers initialization and handlers in this document; it does not add coordination with other tabs. Success remains visible only after storage completes, and the existing ID-free payload format is preserved. Real Chrome extension verification remains separate.
+
+## Saving controls and display support
+
+[Issue #16](https://github.com/Special-Rapid/replace-text-extension/issues/16) also prevents duplicate writes and lost edits while saving within the same settings page. A persistent saving status is shown until completion. Saving, adding, editing, enabled/URL-scope toggles, reordering, and deletion pause during that operation. Handlers enforce the same state. Success is shown only after storage completes; failure retains the pre-save input and restores controls for retry. Existing successful-save string normalization and ID-free payloads remain unchanged. URL fields and reorder buttons retain their normal disabled conditions afterward.
+
+This coordinates operations within this document only. It does not guarantee cross-tab conflict control, storage cancellation, timeouts, or exactly-once writes. An operation that does not settle remains pending; editing is not resumed on an assumed completion.
+
+The UI supports a fixed light theme and Japanese. Theme/language switching is not provided, so switching, preference persistence, System tracking, and multiple-locale variants are N/A. Adding those features or reorganizing all styles is outside this change. OS `prefers-reduced-motion: reduce` suppresses button-hover and status-message movement and transitions.
+
+`node --test tests/options.test.mts` runs the actual generated JS with minimal DOM/storage fixtures. It covers failed/pending reads, render exceptions, reload recovery, legitimate empty saves, repeated activation and all-edit rejection during delayed saves, and control restoration/retry after success, rejection, or failure. Minimal DOM tests do not prove real-browser or assistive-technology behavior. Real Chrome extension and Store acceptance remain separate.

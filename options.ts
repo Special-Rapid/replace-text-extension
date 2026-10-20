@@ -21,6 +21,8 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
 
   const state = {
     settings: shared.createDefaultSettings(),
+    settingsLoaded: false,
+    saving: false,
     validationErrors: new Map<string, string[]>(),
     statusTimerId: null as number | null,
   };
@@ -28,19 +30,38 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
   document.addEventListener("DOMContentLoaded", init);
 
   async function init() {
+    setSettingsLoaded(false);
     bindToolbar();
+    setPendingStatus("設定を読み込んでいます…");
     try {
       state.settings = await shared.loadSettings();
       render();
+      clearMessages();
+      setSettingsLoaded(true);
     } catch (_error) {
       state.settings = shared.createDefaultSettings();
-      render();
-      setError("設定の読み込みに失敗しました。");
+      elements.rulesList.replaceChildren();
+      setError("設定の読み込みに失敗しました。画面を再読み込みしてください。");
     }
+  }
+
+  function setSettingsLoaded(loaded: boolean) {
+    state.settingsLoaded = loaded;
+    syncToolbar();
+  }
+
+  function canEdit() {
+    return state.settingsLoaded && !state.saving;
+  }
+
+  function syncToolbar() {
+    elements.addRuleButton.disabled = !canEdit();
+    elements.saveButton.disabled = !canEdit();
   }
 
   function bindToolbar() {
     elements.addRuleButton.addEventListener("click", () => {
+      if (!canEdit()) return;
       clearMessages();
       state.validationErrors.clear();
       state.settings.rules.push(shared.createEmptyRule());
@@ -50,6 +71,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
     });
 
     elements.saveButton.addEventListener("click", async () => {
+      if (!canEdit()) return;
       clearMessages();
 
       const validation = validateSettings(state.settings);
@@ -62,17 +84,29 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       }
 
       const payload = serializeSettings(state.settings);
+      const restoreSaveFocus = document.activeElement === elements.saveButton;
+      state.saving = true;
+      syncToolbar();
       try {
+        render();
+        setPendingStatus("保存しています…");
         await chrome.storage.local.set({
           [shared.STORAGE_KEY]: payload,
         });
 
         state.settings = shared.normalizeSettings(payload);
         state.validationErrors.clear();
-        render();
         setStatus("ルールを保存しました。");
       } catch (_error) {
         setError("設定の保存に失敗しました。");
+      } finally {
+        state.saving = false;
+        render();
+        syncToolbar();
+        if (restoreSaveFocus &&
+            (document.activeElement === document.body || document.activeElement === elements.saveButton)) {
+          elements.saveButton.focus();
+        }
       }
     });
   }
@@ -124,16 +158,19 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       moveDownButton.disabled = index === state.settings.rules.length - 1;
 
       enabledInput.addEventListener("change", () => {
+        if (!canEdit()) return;
         updateRule(rule.id, { enabled: enabledInput.checked });
         clearRuleError(rule.id, card, errorList);
       });
 
       labelInput.addEventListener("input", () => {
+        if (!canEdit()) return;
         updateRule(rule.id, { label: labelInput.value });
         clearRuleError(rule.id, card, errorList);
       });
 
       matchAllUrlsInput.addEventListener("change", () => {
+        if (!canEdit()) return;
         const patch: OptionsRulePatch = {
           matchAllUrls: matchAllUrlsInput.checked,
         };
@@ -149,6 +186,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       });
 
       urlPatternsInput.addEventListener("input", () => {
+        if (!canEdit()) return;
         updateRule(rule.id, {
           urlPatterns: splitLines(urlPatternsInput.value),
         });
@@ -156,21 +194,25 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       });
 
       findTextInput.addEventListener("input", () => {
+        if (!canEdit()) return;
         updateRule(rule.id, { findText: findTextInput.value });
         clearRuleError(rule.id, card, errorList);
       });
 
       replaceTextInput.addEventListener("input", () => {
+        if (!canEdit()) return;
         updateRule(rule.id, { replaceText: replaceTextInput.value });
         clearRuleError(rule.id, card, errorList);
       });
 
       caseSensitiveInput.addEventListener("change", () => {
+        if (!canEdit()) return;
         updateRule(rule.id, { caseSensitive: caseSensitiveInput.checked });
         clearRuleError(rule.id, card, errorList);
       });
 
       removeButton.addEventListener("click", () => {
+        if (!canEdit()) return;
         clearMessages();
         state.validationErrors.delete(rule.id);
         state.settings.rules = state.settings.rules.filter(
@@ -187,6 +229,14 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       moveDownButton.addEventListener("click", () => {
         moveRule(index, index + 1);
       });
+
+      if (state.saving) {
+        [enabledInput, labelInput, matchAllUrlsInput, urlPatternsInput,
+          findTextInput, replaceTextInput, caseSensitiveInput,
+          moveUpButton, moveDownButton, removeButton].forEach((control) => {
+          control.disabled = true;
+        });
+      }
 
       const messages = state.validationErrors.get(rule.id) || [];
       if (messages.length > 0) {
@@ -213,6 +263,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
   }
 
   function moveRule(fromIndex: number, toIndex: number) {
+    if (!canEdit()) return;
     if (toIndex < 0 || toIndex >= state.settings.rules.length) {
       return;
     }
@@ -361,6 +412,12 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       elements.statusMessage.textContent = "";
       elements.statusMessage.classList.remove("is-visible");
     }, STATUS_DISMISS_DELAY_MS);
+  }
+
+  function setPendingStatus(message: string) {
+    clearMessages();
+    elements.statusMessage.textContent = message;
+    elements.statusMessage.classList.add("is-visible");
   }
 
   function setError(message: string) {
