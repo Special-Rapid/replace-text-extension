@@ -1,43 +1,43 @@
-# 原文保持のA/B比較試作
+# Source-preserving display A/B prototype
 
-Issue #19の方式選択用です。Aは人工の元ページへ重ねる読み取り専用レイヤー、Bは同じ内容の別閲覧欄です。自動割当・分析収集・外部送信はありません。既存の拡張機能には組み込まず、manifest・content-script・storage契約は変更していません。本番の原文書換え不具合は未解決です。
+This prototype supports the design choice in Issue #19. A places a read-only layer over an artificial source page; B shows the same content in a separate reading pane. It does not assign variants automatically, collect analytics, or send data externally. It is not integrated into the extension and does not change the manifest, content-script, or storage contract. The shipped source-writing bug remains unresolved.
 
-## 起動と切替
+## Start and switch variants
 
-repo rootで、開発依存が導入済みなら次を実行します。未導入の場合だけ既存手順の `npm ci --ignore-scripts` が必要です。Nodeのglobal切替や新規ブラウザー導入は行いません。
+Run these commands from the repository root with the existing development dependencies installed. Only if they are missing, use the existing `npm ci --ignore-scripts` setup step first. Do not switch the global Node installation or install a new browser for this prototype.
 
 ```sh
 node node_modules/typescript/bin/tsc -p prototypes/display-ab/tsconfig.json
 python3 prototypes/display-ab/serve.py
 ```
 
-`http://127.0.0.1:8798/prototypes/display-ab/` を開き、表示方式のradioでA/Bを切り替えます。試作専用serverはloopbackの8798だけで待ち受け、許可した4ファイルだけを配信します。終了はserverのターミナルで `Ctrl+C`。portが使用中なら他processを停止せず、占有元を確認してください。
+Open `http://127.0.0.1:8798/prototypes/display-ab/` and switch A/B with the display-mode radio buttons. The dedicated server listens only on loopback port 8798 and serves four allowlisted files. Stop it with `Ctrl+C` in its terminal. If the port is already in use, do not stop another process; check which process owns it.
 
-- 共通：置換前/置換後を変更すると全文を置換表示します。長文を切詰めたり、長いため適用しなかったりはしません。閲覧欄は縦にスクロールできます。
-- A：「原文を編集する」で元のフォームへ戻り、「置換表示に戻る」で重ね表示へ戻ります。編集/閲覧を明示的に切り替える方式です。
-- B：左（狭幅では上）の原文を編集しながら、右（下）の置換表示を閲覧します。
-- 「本文を1段落追加する」は人工サイトによるDOM更新の模擬です。「原文保持を検査する」は現在の入力と原文DOMを保持して両方式を表示し、FormData・元要素の保持を検査します。
-- 模擬保存は入力/原文DOM更新時、模擬送信はフォームのbuttonから実施します。結果は詳細欄で確認できます。HTTP送信せず、リロードで破棄します。
+- Both variants: changing the search or replacement text updates the complete replacement view. Long replacements are neither truncated nor skipped because of their length. The reading pane scrolls vertically.
+- A: select `原文を編集する` to return to the original form, then `置換表示に戻る` to restore the overlay. Editing and reading are explicit modes.
+- B: edit the source on the left (above on narrow screens) while reading the replacement on the right (below).
+- `本文を1段落追加する` simulates a DOM update by the artificial site. `原文保持を検査する` renders both variants while preserving current input and the source DOM, then checks FormData and source-element retention.
+- Mock saving runs on input and source-DOM updates; mock submission uses the form button. Inspect results in the details section. No HTTP submission occurs, and reloading discards the results.
 
-## 実現方式と制約
+## Implementation and limitations
 
-表示処理は元の `#original` 以下のnode/valueへ書き込みません。元ノードを移動/置換せず読み取り、既存の純粋置換engineで表示文を作り、元領域の外にある `#preview` へ `textContent` で描画します。HTMLとして実行しません。表示用host・操作欄は人工fixtureの外にあります。Aの `inert` は元領域の外側wrapperへ適用するため、原文 `innerHTML` に混入しません。元document全構造の不変や、任意サイトによる外側wrapperの保存までは保証しません。
+The display code does not write to nodes or values below the original `#original` element. It reads source nodes without moving or replacing them, applies the existing pure replacement engine, and renders into `#preview` outside the source area using `textContent`. It does not execute input as HTML. Display hosts and comparison controls sit outside the artificial source fixture. A applies `inert` to the outer wrapper, so it does not enter the source `innerHTML`. This does not guarantee that the entire document structure stays unchanged or that arbitrary sites will not save the outer wrapper.
 
-両案とも本文・入力値・書式付きメモを同じplain-text閲覧モデルへ写します。元の太字・リンク・button・任意サイトのレイアウト/イベントは再現しません。Aの長文は表示層自身で折返すため、元サイトの文字位置と一致しません。透明なクリック透過や偽の編集欄で位置の不一致を隠さず、Aの閲覧中は元フォームをinertにして、明示操作で編集へ戻します。これは試作するUX案であり、本番への機能制限採用ではありません。
+Both variants map body text, input values, and rich-text notes into the same plain-text reading model. They do not reproduce original bold formatting, links, buttons, or arbitrary site layouts and events. A wraps long replacements within its own display layer, so its character positions differ from those on the source page. Rather than hiding this mismatch with click-through behavior or fake editable fields, A makes the source form inert while reading and provides an explicit return to editing. This is a prototype UX choice, not an adopted production feature restriction.
 
-コピー/読上げ対象は閲覧欄では置換文、元の編集領域では原文です。clipboardの上書きは行いません。composition中は閲覧更新を待ち、確定後に更新します。閲覧欄のscrollと原文のscrollは同期せず、それぞれ独立します。更新はrequestAnimationFrameへまとめますが、本文全体を毎回読み直すため巨大ページへの汎用対応は未実証です。試作では固定人工fixtureだけを使用し、実サイトやユーザーデータを読みません。
+The reading pane exposes replacement text for selection and reading; the source editor exposes the original text. The prototype does not overwrite the clipboard. It defers reading-pane updates during composition and refreshes after composition ends. Source and reading-pane scroll positions are independent. Updates are coalesced with requestAnimationFrame, but the full source is read again on each update, so general support for very large pages is unproven. Only the fixed artificial fixture is used; real sites and user data are not read.
 
-## 検証
+## Verification
 
-インストール済みego-browserを使用するブラウザー回帰です。server起動後、repo rootで実行します。ブラウザーの既存状態を清掃せず、この試作専用TaskSpaceだけを使います。
+The browser regression uses an already-installed ego-browser. Start the server, then run this from the repository root. It does not clear existing browser state and uses only the dedicated prototype TaskSpace.
 
 ```sh
 ego-browser nodejs < prototypes/display-ab/browser-regression.mjs
 ```
 
-21項目で、A/B切替、Textを含む元ノードidentity、原文HTML/text/value/FormData、全文長文置換と縦scroll、compositionイベント模擬、動的本文/editable、自動保存と模擬送信、DOM選択、Aのfocus/inert、Bの同時編集、空検索/空置換を確認します。回帰を繰り返す場合は人工fixtureを再読み込みします。CLI scriptは後続の描画確認にTaskSpaceを残すので、確認完了後は同じTaskSpaceに `finish({ keep: [] })` を呼んで閉じてください。
+The 21 checks cover A/B switching, original-node identity including Text nodes, original HTML/text/value/FormData, complete long replacements and vertical scrolling, simulated composition events, dynamic body/editable updates, mock autosave and submission, DOM selection, A focus/inert behavior, B concurrent editing, and empty search/replacement. Repeated runs reload the artificial fixture. The CLI script leaves its TaskSpace available for subsequent visual checks; after those checks, call `finish({ keep: [] })` on that same TaskSpace to close it.
 
-生成JS一致は次で検査できます。
+Check generated-JS consistency with:
 
 ```sh
 node node_modules/typescript/bin/tsc -p prototypes/display-ab/tsconfig.json --outFile /tmp/replace-ab-generated.js
@@ -45,12 +45,12 @@ cmp prototypes/display-ab/prototype.js /tmp/replace-ab-generated.js
 git diff --check
 ```
 
-2026-10-23のego-browser人工fixtureでは21項目PASS。初回の保存比較は検査JSONのキー構成の不一致で失敗し、検査側を修正して再実行しました。locale分離後の最終回帰も21項目PASSです。
+All 21 checks passed in the ego-browser artificial fixture on 2026-10-23. The initial save comparison failed because the test compared different JSON key structures; the test was corrected and rerun. The final regression after locale separation also passed all 21 checks.
 
-描画比較ではA/Bそれぞれ390px幅・200%文字で全文が折返し、documentはclient/scrollとも375px、閲覧欄は294pxで横overflowなし。キーボード入力からTabでメモ→書式付きメモへ移動し値を保持。AX treeではA閲覧中のtextboxは置換条件2件、Bは条件2件＋原文3件で、Aの覆われた原文入力は操作/読上げ対象から除外されます。実スクリーンリーダーの発声・実OS IME・OS clipboardは未実証です。DOM選択とcomposition模擬を実機証拠へ読み替えません。
+In the visual comparison, both A and B wrapped complete content at 390px viewport width and 200% text size. Document client/scroll widths were both 375px; the reading pane was 294px wide with no horizontal overflow. Keyboard input followed by Tab moved from the memo to the rich-text memo while retaining the value. The AX tree exposed two condition textboxes in A reading mode and those two plus three source textboxes in B; A's covered source inputs were excluded from interaction and accessibility exposure. Actual screen-reader speech, OS IME, and OS clipboard behavior remain unverified. DOM selection and simulated composition are not real-device evidence.
 
-人工原文256文字を置換後32,114文字にした同条件で、各方式20回の同期読取り/置換/DOM構築の計測はA中央値0.1ms・最大0.2ms、B中央値0.1ms・最大0.9msでした。paint/layout・入力遅延・メモリー・実サイト性能の値ではなく、方式の優劣を証明しません。長いrAF待機を含む最初の計測はツールの15秒timeoutで未完となり、タブreloadで破棄してから同期計測へ限定しました。
+With the same artificial source of 256 characters expanded to 32,114 displayed characters, 20 synchronous read/replacement/DOM-construction samples per variant measured A median 0.1ms / maximum 0.2ms and B median 0.1ms / maximum 0.9ms. These are not paint/layout, input-latency, memory, or real-site performance measurements and do not establish a winning variant. The first measurement, which waited through many rAF callbacks, hit the tool's 15-second timeout; the tab was reloaded to discard the unfinished evaluation before limiting measurement to synchronous work.
 
-## UIの範囲
+## UI scope
 
-U2。元のoptions UIを変更せず、人工サイトと比較操作用の新規surfaceです。比較、原文保護、focus/inert、全文到達、拡大/狭幅、状態保持が主要受入です（PUR/FRM/ACC/RSP/TRU/REV）。色・文字・間隔は試作専用semantic tokenを使います。既存options CSSは独立した製品画面のため流用せず、native radio/button/fieldset/detailsを優先します。localeは日本語だけで、動的文言はlocale.ts、静的文言はindex.htmlを正本とします。テーマ/言語切替は未提供でN/A。技術的な計測や保存payloadは開発用の比較判断に必要なためdetailsへまとめています。画面内の模擬保存結果は検査対象そのものなので、短時間Toastで消さず詳細欄に残します。
+U2. The original options UI is unchanged; this is a new surface for an artificial site and comparison controls. Comparison, source protection, focus/inert behavior, complete-content access, large-text/narrow-screen support, and state retention are the main acceptance criteria (PUR/FRM/ACC/RSP/TRU/REV). Colors, type, and spacing use prototype-specific semantic tokens. Existing options CSS belongs to a separate product surface and is not reused; native radio/button/fieldset/details controls are preferred. Japanese is the only locale: locale.ts is authoritative for dynamic strings and index.html for static strings. Theme/language switching is not provided and is N/A. Technical measurements and saved payloads are placed in details because they support development comparisons. Mock-save results are themselves the inspection target, so they remain in the details section rather than disappearing in a short-lived toast.
