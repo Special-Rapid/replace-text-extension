@@ -89,3 +89,7 @@ content-scriptの型検査は `tsconfig.content.json`、固定生成は `build-c
 画面の対応範囲はlight固定・日本語です。テーマ/言語切替を提供していないため、切替・選択保存・System追従・複数localeのvariantはN/Aです。今回それらの追加や全体style整理は行いません。OSの `prefers-reduced-motion: reduce` ではボタンhoverと状態表示の移動・transitionを抑えます。
 
 `node --test tests/options.test.mts` は実際の生成JSと最小DOM/storage fixtureで、読込失敗・保留、表示例外、再読込、正当な空保存、遅い保存中の連打と全編集拒否、成功/拒否/失敗後の解除と再試行を検査します。最小DOMは実ブラウザーや支援技術の証明ではありません。実Chrome拡張・Store公開は引き続き別の受入です。
+
+## 設定画面のUI
+
+[Issue #26](https://github.com/Special-Rapid/replace-text-extension/issues/26) は、配布する設定画面を未mergeのA/B試作と分けて監査します。既存の暖色と日本語・light固定の対応範囲を保ちます。保存を主操作、追加・並替を補助操作として示し、削除は危険操作の色の枠で区別します。余白・見出し・パネル・コントロール・focusの共通tokenは `options.css` に置きます。状態表示は2つのlive regionを保った1つの領域にまとめ、空のメッセージ2段分の余白を避けます。URL対象の切替では入力DOMと現在値を保ち、並替後は移動したルールのラベル、削除後は隣のルール、最後のルールを削除した場合は追加ボタンへfocusを移します。保存・権限・入力値の置換・復旧の意味は変えません。外観変更は確認用の提案であり、新しい置換方式の採用やStore公開を意味しません。

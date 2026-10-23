@@ -163,12 +163,58 @@ function deferredSave() {
   return { promise, release, reject };
 }
 
+test("URL対象切替は入力DOMと編集済みURLを保持し、最新のルール値を保存する", async () => {
+  const saved = store();
+  const view = page(saved);
+  await view.start();
+  const originalRule = view.rule(0);
+  const toggle = originalRule.querySelector('[data-field="matchAllUrls"]');
+  const patterns = originalRule.querySelector('[data-field="urlPatterns"]');
+  toggle.checked = false;
+  toggle.emit("change");
+  assert.equal(view.rule(0), originalRule);
+  assert.equal(patterns.value, "https://example.com/*");
+  patterns.value = "https://edited.example/*";
+  patterns.emit("input");
+  toggle.checked = true;
+  toggle.emit("change");
+  toggle.checked = false;
+  toggle.emit("change");
+  assert.equal(view.rule(0), originalRule);
+  assert.equal(patterns.value, "https://edited.example/*");
+  await view.save();
+  const result = saved.data as { rules: { matchAllUrls: boolean; urlPatterns: string[] }[] };
+  assert.equal(result.rules[0].matchAllUrls, false);
+  assert.deepEqual(result.rules[0].urlPatterns, ["https://edited.example/*"]);
+});
+
 const editableControls = [
   '[data-field="enabled"]', '[data-field="label"]', '[data-field="matchAllUrls"]',
   '[data-field="urlPatterns"]', '[data-field="findText"]', '[data-field="replaceText"]',
   '[data-field="caseSensitive"]', '[data-action="move-up"]',
   '[data-action="move-down"]', '[data-action="remove"]',
 ];
+
+test("URL検証の失敗後、全サイト適用へ戻すと不要なエラー表示を消す", async () => {
+  const saved = store();
+  saved.data = { version: 1, rules: [{ ...existing.rules[0], matchAllUrls: false, urlPatterns: ["bad-pattern"] }] };
+  const view = page(saved);
+  await view.start();
+  await view.save();
+  const rule = view.rule(0);
+  const errors = rule.querySelector(".rule-errors");
+  assert.equal(errors.hidden, false);
+  assert.match(view.element("error-message").textContent, /無効な URL パターン/);
+  const toggle = rule.querySelector('[data-field="matchAllUrls"]');
+  toggle.checked = true;
+  toggle.emit("change");
+  assert.equal(view.rule(0), rule);
+  assert.equal(errors.hidden, true);
+  assert.equal(errors.textContent, "");
+  assert.equal(view.element("error-message").textContent, "");
+  await view.save();
+  assert.equal(saved.commits, 1);
+});
 
 test("遅い保存中は連打・全編集を抑止し、保存snapshotとルール順を保持する", async () => {
   const saved = store();
