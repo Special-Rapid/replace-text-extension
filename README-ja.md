@@ -58,7 +58,7 @@ npm run check
 
 [Issue #4](https://github.com/Special-Rapid/replace-text-extension/issues/4) は共有設定処理の移行です。`settings.ts` からChromeが読むclassic `settings.js` を生成し、`TextReplaceShared` のAPI、`settings` key、設定version 1、既存の省略値と保存形式を維持します。新規ルールの `caseSensitive: false` と旧ルールの省略時 `true` は従前どおりです。
 
-入力は `unknown` とし、既存のobject・array・文字列・boolean確認を維持します。型assertionは、その確認後のプロパティ読取り、確認済みarrayとprimitive、`filter(Boolean)` がrule/nullからnullを除く箇所に限定しています。新しいruntime検証を追加したものではなく、任意getterやProxyを安全な保存データと保証するものでもありません。
+入力は `unknown` とし、既存のobject・array・文字列・boolean確認を維持します。型assertionは、その確認後のプロパティ読取り、確認済みarrayとprimitive、`filter(Boolean)` がrule/nullからnullを除く箇所に限定しています。新しいruntime検証を追加したものではなく、任意のgetterやProxyが安全な保存データであることを保証するものでもありません。
 
 `loadSettings` はChrome storageから読んだ値を正規化し、`saveSettings` は正規化後の設定1件を保存して同じ値を返します。Chrome APIの失敗は従前どおり呼出元へ伝播します。型検査は生成tool・共有処理と設定回帰テストを含み、生成一致は3件を確認します。Chrome実機・Store公開は別の受入です。
 
