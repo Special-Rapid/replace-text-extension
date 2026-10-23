@@ -88,3 +88,7 @@ This coordinates operations within this document only. It does not guarantee cro
 The UI supports a fixed light theme and Japanese. Theme/language switching is not provided, so switching, preference persistence, System tracking, and multiple-locale variants are N/A. Adding those features or reorganizing all styles is outside this change. OS `prefers-reduced-motion: reduce` suppresses button-hover and status-message movement and transitions.
 
 `node --test tests/options.test.mts` runs the actual generated JS with minimal DOM/storage fixtures. It covers failed/pending reads, render exceptions, reload recovery, legitimate empty saves, repeated activation and all-edit rejection during delayed saves, and control restoration/retry after success, rejection, or failure. Minimal DOM tests do not prove real-browser or assistive-technology behavior. Real Chrome extension and Store acceptance remain separate.
+
+## License
+
+This project's code is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses.

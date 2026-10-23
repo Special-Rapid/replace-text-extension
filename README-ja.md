@@ -89,3 +89,7 @@ content-scriptの型検査は `tsconfig.content.json`、固定生成は `build-c
 画面の対応範囲はlight固定・日本語です。テーマ/言語切替を提供していないため、切替・選択保存・System追従・複数localeのvariantはN/Aです。今回それらの追加や全体style整理は行いません。OSの `prefers-reduced-motion: reduce` ではボタンhoverと状態表示の移動・transitionを抑えます。
 
 `node --test tests/options.test.mts` は実際の生成JSと最小DOM/storage fixtureで、読込失敗・保留、表示例外、再読込、正当な空保存、遅い保存中の連打と全編集拒否、成功/拒否/失敗後の解除と再試行を検査します。最小DOMは実ブラウザーや支援技術の証明ではありません。実Chrome拡張・Store公開は引き続き別の受入です。
+
+## ライセンス
+
+このプロジェクトのコードは[MIT License](LICENSE)で提供します。第三者の依存パッケージには、それぞれのライセンスが適用されます。
