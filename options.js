@@ -148,16 +148,20 @@
             matchAllUrlsInput.addEventListener("change", () => {
                 if (!canEdit())
                     return;
+                const currentRule = state.settings.rules.find((current) => current.id === rule.id);
+                if (!currentRule)
+                    return;
                 const patch = {
                     matchAllUrls: matchAllUrlsInput.checked,
                 };
-                if (!matchAllUrlsInput.checked && rule.urlPatterns.length === 0) {
+                if (!matchAllUrlsInput.checked && currentRule.urlPatterns.length === 0) {
                     patch.urlPatterns = [shared.DEFAULT_URL_PATTERN];
                 }
-                state.validationErrors.delete(rule.id);
                 elements.errorMessage.textContent = "";
                 updateRule(rule.id, patch);
-                render();
+                urlPatternsInput.value = (patch.urlPatterns || currentRule.urlPatterns).join("\n");
+                syncUrlPatternsField(matchAllUrlsInput.checked, urlPatternsInput, urlPatternsField, urlPatternsHint);
+                clearRuleError(rule.id, card, errorList);
             });
             urlPatternsInput.addEventListener("input", () => {
                 if (!canEdit())
@@ -192,6 +196,7 @@
                 state.validationErrors.delete(rule.id);
                 state.settings.rules = state.settings.rules.filter((currentRule) => currentRule.id !== rule.id);
                 render();
+                focusRuleLabel(Math.min(index, state.settings.rules.length - 1));
                 setStatus("ルールを削除しました。");
             });
             moveUpButton.addEventListener("click", () => {
@@ -236,6 +241,7 @@
         nextRules.splice(toIndex, 0, rule);
         state.settings.rules = nextRules;
         render();
+        focusRuleLabel(toIndex);
         setStatus("ルールの優先順を更新しました。");
     }
     function validateSettings(settings) {
@@ -324,11 +330,16 @@
     }
     function focusLastRuleLabel() {
         const cards = elements.rulesList.querySelectorAll(".rule-card");
-        const lastCard = cards[cards.length - 1];
-        if (!(lastCard instanceof HTMLElement)) {
+        focusRuleLabel(cards.length - 1);
+    }
+    function focusRuleLabel(index) {
+        const cards = elements.rulesList.querySelectorAll(".rule-card");
+        const card = cards[index];
+        if (!(card instanceof HTMLElement)) {
+            elements.addRuleButton.focus();
             return;
         }
-        const input = lastCard.querySelector('[data-field="label"]');
+        const input = card.querySelector('[data-field="label"]');
         if (input instanceof HTMLInputElement) {
             input.focus();
         }
