@@ -156,6 +156,56 @@ test("読込成功後の保存失敗は既存値を保持し、再試行を妨�
   assert.match(view.element("status-message").textContent, /保存しました/);
 });
 
+test("無効な対象URLを直すまで正本と入力を保持し、修正後に2件を優先順で保存する", async () => {
+  const saved = store();
+  const first = existing.rules[0];
+  const second = {
+    ...first, id: "limited", label: "限定ルール", findText: "prefix", replaceText: "",
+    matchAllUrls: false, urlPatterns: ["https://example.com/old/*"],
+  };
+  const original = { version: 1, rules: [first, second] };
+  saved.data = plain(original);
+  const view = page(saved);
+  await view.start();
+  const firstReplacement = view.rule(0).querySelector('[data-field="replaceText"]');
+  const secondPatterns = view.rule(1).querySelector('[data-field="urlPatterns"]');
+  firstReplacement.value = " bar ";
+  firstReplacement.emit("input");
+  secondPatterns.value = "invalid pattern";
+  secondPatterns.emit("input");
+
+  await view.save();
+  assert.equal(saved.calls.length, 0);
+  assert.deepEqual(saved.data, original);
+  assert.equal(view.element("status-message").textContent, "");
+  assert.match(view.element("error-message").textContent, /限定ルール.*無効な URL パターン/u);
+  assert.equal(view.element("save-button").disabled, false);
+  assert.equal(view.rule(0).querySelector(".rule-errors").children.length, 0);
+  assert.match(view.rule(1).querySelector(".rule-errors").children[0].textContent, /invalid pattern/u);
+  assert.equal(view.rule(0).querySelector('[data-field="replaceText"]').value, " bar ");
+  const patternsAfterError = view.rule(1).querySelector('[data-field="urlPatterns"]');
+  assert.equal(patternsAfterError.value, "invalid pattern");
+
+  const validPattern = "https://example.com/new/*";
+  patternsAfterError.value = validPattern;
+  patternsAfterError.emit("input");
+  await view.save();
+  const { id: _firstId, ...firstRecord } = first;
+  const { id: _secondId, ...secondRecord } = second;
+  const expected = {
+    version: 1,
+    rules: [
+      { ...firstRecord, replaceText: " bar " },
+      { ...secondRecord, urlPatterns: [validPattern] },
+    ],
+  };
+  assert.deepEqual(saved.calls, [{ settings: expected }]);
+  assert.equal(saved.commits, 1);
+  assert.deepEqual(saved.data, expected);
+  assert.equal(view.element("error-message").textContent, "");
+  assert.match(view.element("status-message").textContent, /保存しました/u);
+});
+
 function deferredSave() {
   let release!: () => void;
   let reject!: (reason: Error) => void;
