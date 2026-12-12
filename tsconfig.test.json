@@ -1,5 +1,9 @@
 {
   "compilerOptions": {
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
@@ -23,6 +27,8 @@
     "tests/text-replacer.test.mts",
     "tests/shared.test.cts",
     "tests/editable.test.cts",
-    "tests/options.test.mts"
+    "tests/options.test.mts",
+    "tests/history.test.mts",
+    "tests/browser.mts"
   ]
 }
