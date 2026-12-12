@@ -11,18 +11,6 @@ type TextReplaceRule = {
 type TextReplaceSettings = { version: 1; rules: TextReplaceRule[] };
 // optionsの既存保存payloadはIDを省略し、保存後normalizeで補う。
 type TextReplaceSavedSettings = { version: 1; rules: Omit<TextReplaceRule, "id">[] };
-// 既存object確認後のプロパティ読取りだけを表す。値はunknownのまま検査する。
-type SettingsInputObject = { rules?: unknown };
-type RuleInputObject = {
-  id?: unknown;
-  enabled?: unknown;
-  label?: unknown;
-  matchAllUrls?: unknown;
-  urlPatterns?: unknown;
-  findText?: unknown;
-  replaceText?: unknown;
-  caseSensitive?: unknown;
-};
 // この共有処理が使用するChrome APIだけを記述する。
 declare var chrome: {
   storage: { local: {
@@ -82,46 +70,38 @@ declare var TextReplaceShared: TextReplaceSharedApi;
     return normalized;
   }
 
+  function hasFields(input: unknown): input is Record<string, unknown> {
+    return input !== null && typeof input === "object";
+  }
+
+  function isList(input: unknown): input is unknown[] {
+    return Array.isArray(input);
+  }
+
   function normalizeSettings(input: unknown): TextReplaceSettings {
-    const fallback = createDefaultSettings();
-    if (!input || typeof input !== "object") {
-      return fallback;
+    if (!hasFields(input) || !isList(input.rules)) {
+      return createDefaultSettings();
     }
-
-    // mapの戻り値はrule/nullだけ。既存filter(Boolean)がnullを除く。
-    const rules = Array.isArray((input as SettingsInputObject).rules)
-      ? ((input as SettingsInputObject).rules as unknown[]).map(normalizeRule).filter(Boolean) as TextReplaceRule[]
-      : [];
-
     return {
       version: SETTINGS_VERSION,
-      rules,
+      rules: input.rules.map(normalizeRule).filter((rule) => rule !== null),
     };
   }
 
   function normalizeRule(input: unknown): TextReplaceRule | null {
-    if (!input || typeof input !== "object") {
-      return null;
-    }
-
-    const urlPatterns = Array.isArray((input as RuleInputObject).urlPatterns)
-      ? ((input as RuleInputObject).urlPatterns as unknown[])
-          .map((value) => String(value).trim())
-          .filter(Boolean)
-      : [];
-
+    if (!hasFields(input)) return null;
+    const { id, enabled, label, matchAllUrls, urlPatterns, findText, replaceText, caseSensitive } = input;
     return {
-      id: typeof (input as RuleInputObject).id === "string" && (input as RuleInputObject).id ? ((input as RuleInputObject).id as string) : createRuleId(),
-      enabled: Boolean((input as RuleInputObject).enabled),
-      label: typeof (input as RuleInputObject).label === "string" ? ((input as RuleInputObject).label as string) : "",
-      matchAllUrls:
-        typeof (input as RuleInputObject).matchAllUrls === "boolean" ? ((input as RuleInputObject).matchAllUrls as boolean) : true,
-      urlPatterns,
-      findText: typeof (input as RuleInputObject).findText === "string" ? ((input as RuleInputObject).findText as string) : "",
-      replaceText:
-        typeof (input as RuleInputObject).replaceText === "string" ? ((input as RuleInputObject).replaceText as string) : "",
-      caseSensitive:
-        typeof (input as RuleInputObject).caseSensitive === "boolean" ? ((input as RuleInputObject).caseSensitive as boolean) : true,
+      id: typeof id === "string" && id ? id : createRuleId(),
+      enabled: Boolean(enabled),
+      label: typeof label === "string" ? label : "",
+      matchAllUrls: typeof matchAllUrls === "boolean" ? matchAllUrls : true,
+      urlPatterns: isList(urlPatterns)
+        ? urlPatterns.map((value) => String(value).trim()).filter(Boolean)
+        : [],
+      findText: typeof findText === "string" ? findText : "",
+      replaceText: typeof replaceText === "string" ? replaceText : "",
+      caseSensitive: typeof caseSensitive === "boolean" ? caseSensitive : true,
     };
   }
 

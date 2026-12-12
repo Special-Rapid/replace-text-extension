@@ -30,15 +30,18 @@ class Element {
   closest() { return new Element(); }
   focus() {}
   querySelector(selector: string) {
-    if (!this.fields.has(selector)) this.fields.set(selector, new Element());
-    return this.fields.get(selector)!;
+    const prior = this.fields.get(selector);
+    if (prior) return prior;
+    const next = new Element();
+    this.fields.set(selector, next);
+    return next;
   }
   querySelectorAll() { return this.children.map((child) => child.querySelector(".rule-card")); }
 }
 
 type Store = { data: unknown; getError?: boolean; setError?: boolean; calls: unknown[]; commits: number };
 function store(): Store { return { data: plain(existing), calls: [], commits: 0 }; }
-function page(saved: Store, options: { pendingGet?: Promise<unknown>; pendingSet?: Promise<void>; renderError?: boolean } = {}) {
+function page(saved: Store, options: { pendingGet?: Promise<unknown>; pendingSet?: Promise<void>; renderError?: boolean; invalidTemplate?: boolean } = {}) {
   const elements = new Map<string, Element>();
   for (const id of ["add-rule-button", "save-button", "status-message", "error-message", "rules-list", "rule-template"]) {
     const element = new Element();
@@ -46,16 +49,22 @@ function page(saved: Store, options: { pendingGet?: Promise<unknown>; pendingSet
     element.disabled = /\bdisabled\b/.test(tag);
     elements.set(id, element);
   }
-  const element = (id: string) => elements.get(id)!;
+  const element = (id: string) => {
+    const target = elements.get(id);
+    if (!target) throw new Error("Missing fixture element " + id);
+    return target;
+  };
   const template = Object.assign(element("rule-template"), { content: {
     cloneNode() {
       if (options.renderError) throw new Error("表示失敗fixture");
+      if (options.invalidTemplate) return {};
       return new Element();
     },
   } });
   const events = new Map<string, () => unknown>();
   const context = createContext({
-    HTMLElement: Element, HTMLInputElement: Element,
+    HTMLElement: Element, HTMLInputElement: Element, HTMLButtonElement: Element,
+    HTMLTextAreaElement: Element, HTMLTemplateElement: Element, DocumentFragment: Element,
     document: {
       getElementById: (id: string) => id === "rule-template" ? template : element(id),
       addEventListener: (name: string, action: () => unknown) => events.set(name, action),
@@ -77,8 +86,10 @@ function page(saved: Store, options: { pendingGet?: Promise<unknown>; pendingSet
       },
     } } },
   });
-  scripts.forEach((script) => runInContext(script, context));
-  return { element, rule: (index: number) => element("rules-list").children[index], start: () => events.get("DOMContentLoaded")!(), save: () => element("save-button").emit("click"), add: () => element("add-rule-button").emit("click") };
+  for (const script of scripts) runInContext(script, context);
+  const start = events.get("DOMContentLoaded");
+  assert.ok(start);
+  return { element, rule: (index: number) => element("rules-list").children[index], start, save: () => element("save-button").emit("click"), add: () => element("add-rule-button").emit("click") };
 }
 
 test("初期HTMLから読込中まで保存・追加を抑止し、直接eventでも既存値を書かない", async () => {
@@ -126,6 +137,17 @@ test("表示中の例外でも読込成功扱いにせず保存を拒否する",
   assert.equal(view.element("save-button").disabled, true);
 });
 
+test("an invalid template cannot enable saving or replace stored rules", async () => {
+  const saved = store();
+  const view = page(saved, { invalidTemplate: true });
+  await view.start();
+  await view.save();
+  assert.equal(view.element("save-button").disabled, true);
+  assert.equal(saved.calls.length, 0);
+  assert.deepEqual(saved.data, existing);
+  assert.match(view.element("error-message").textContent, /読み込みに失敗/);
+});
+
 test("失敗画面の再読込後、設定読込が成功した新しい画面だけ保存できる", async () => {
   const saved = store(); saved.getError = true;
   const failed = page(saved); await failed.start(); await failed.save();
@@ -134,7 +156,7 @@ test("失敗画面の再読込後、設定読込が成功した新しい画面�
   assert.equal(reloaded.element("save-button").disabled, false);
   await reloaded.save();
   assert.equal(saved.commits, 1);
-  assert.deepEqual((saved.data as { rules: { findText: string }[] }).rules.map((rule) => rule.findText), ["foo"]);
+  assert.deepEqual(saved.data, { version: 1, rules: existing.rules.map(({ id: _id, ...rule }) => rule) });
 });
 
 test("読込成功で本当に設定がない場合の空保存は従来どおり許可する", async () => {
@@ -222,8 +244,8 @@ const editableControls = [
 
 test("遅い保存中は連打・全編集を抑止し、保存snapshotとルール順を保持する", async () => {
   const saved = store();
-  saved.data = { version: 1, rules: [existing.rules[0], { ...existing.rules[0], id: "second", label: "2番目", matchAllUrls: false, urlPatterns: ["https://example.com/*"] }] };
-  const expected = plain(saved.data);
+  const expected = { version: 1, rules: [existing.rules[0], { ...existing.rules[0], id: "second", label: "2番目", matchAllUrls: false, urlPatterns: ["https://example.com/*"] }] };
+  saved.data = plain(expected);
   const gate = deferredSave(); const view = page(saved, { pendingSet: gate.promise });
   await view.start();
   const staleRule = view.rule(0);
@@ -251,7 +273,7 @@ test("遅い保存中は連打・全編集を抑止し、保存snapshotとルー
   assert.match(view.element("status-message").textContent, /保存しています/);
   gate.release(); await saving;
   assert.equal(saved.commits, 1);
-  assert.deepEqual(saved.data, { version: 1, rules: (expected as typeof existing).rules.map(({ id: _id, ...rule }) => rule) });
+  assert.deepEqual(saved.data, { version: 1, rules: expected.rules.map(({ id: _id, ...rule }) => rule) });
   assert.equal(view.rule(0).querySelector('[data-field="label"]').value, "保存済み");
   assert.equal(view.rule(1).querySelector('[data-field="label"]').value, "2番目");
   assert.equal(view.element("save-button").disabled, false);

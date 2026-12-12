@@ -31,38 +31,36 @@
         });
         return normalized;
     }
+    function hasFields(input) {
+        return input !== null && typeof input === "object";
+    }
+    function isList(input) {
+        return Array.isArray(input);
+    }
     function normalizeSettings(input) {
-        const fallback = createDefaultSettings();
-        if (!input || typeof input !== "object") {
-            return fallback;
+        if (!hasFields(input) || !isList(input.rules)) {
+            return createDefaultSettings();
         }
-        // mapの戻り値はrule/nullだけ。既存filter(Boolean)がnullを除く。
-        const rules = Array.isArray(input.rules)
-            ? input.rules.map(normalizeRule).filter(Boolean)
-            : [];
         return {
             version: SETTINGS_VERSION,
-            rules,
+            rules: input.rules.map(normalizeRule).filter((rule) => rule !== null),
         };
     }
     function normalizeRule(input) {
-        if (!input || typeof input !== "object") {
+        if (!hasFields(input))
             return null;
-        }
-        const urlPatterns = Array.isArray(input.urlPatterns)
-            ? input.urlPatterns
-                .map((value) => String(value).trim())
-                .filter(Boolean)
-            : [];
+        const { id, enabled, label, matchAllUrls, urlPatterns, findText, replaceText, caseSensitive } = input;
         return {
-            id: typeof input.id === "string" && input.id ? input.id : createRuleId(),
-            enabled: Boolean(input.enabled),
-            label: typeof input.label === "string" ? input.label : "",
-            matchAllUrls: typeof input.matchAllUrls === "boolean" ? input.matchAllUrls : true,
-            urlPatterns,
-            findText: typeof input.findText === "string" ? input.findText : "",
-            replaceText: typeof input.replaceText === "string" ? input.replaceText : "",
-            caseSensitive: typeof input.caseSensitive === "boolean" ? input.caseSensitive : true,
+            id: typeof id === "string" && id ? id : createRuleId(),
+            enabled: Boolean(enabled),
+            label: typeof label === "string" ? label : "",
+            matchAllUrls: typeof matchAllUrls === "boolean" ? matchAllUrls : true,
+            urlPatterns: isList(urlPatterns)
+                ? urlPatterns.map((value) => String(value).trim()).filter(Boolean)
+                : [],
+            findText: typeof findText === "string" ? findText : "",
+            replaceText: typeof replaceText === "string" ? replaceText : "",
+            caseSensitive: typeof caseSensitive === "boolean" ? caseSensitive : true,
         };
     }
     function createRuleId() {

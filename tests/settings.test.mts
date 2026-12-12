@@ -12,7 +12,7 @@ function settingsPage(options: { stored?: unknown; getError?: Error; setError?: 
   const reads: string[] = [];
   const writes: { settings: TextReplaceSettings }[] = [];
   let release: (() => void) | undefined;
-  const context = createContext({
+  const sandbox: { TextReplaceShared?: TextReplaceSharedApi; [key: string]: unknown } = {
     crypto: options.fallbackId ? undefined : { randomUUID: () => "fixed-id" },
     Date: { now: () => 1234 },
     Math: { random: () => 0.5 },
@@ -28,11 +28,12 @@ function settingsPage(options: { stored?: unknown; getError?: Error; setError?: 
         if (options.waitForSet) await new Promise<void>((resolve) => { release = resolve; });
       },
     } } },
-  });
-  runInContext(script, context);
-  assert.equal(typeof context.TextReplaceShared, "object");
+  };
+  runInContext(script, createContext(sandbox));
+  assert.equal(typeof sandbox.TextReplaceShared, "object");
   // 検査済み生成scriptが作るAPIを、この合成VMのテストに限って参照する。
-  const api = context.TextReplaceShared as TextReplaceSharedApi;
+  const api = sandbox.TextReplaceShared;
+  assert.ok(api);
   return { api, reads, writes, releaseSet() {
     if (!release) throw new Error("storage setは待機していません。");
     release();
