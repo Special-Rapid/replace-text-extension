@@ -2,3 +2,5 @@ node_modules/
 docs/
 typescript-migration.local.md
 typescript-review-manifest.json
+
+output/
