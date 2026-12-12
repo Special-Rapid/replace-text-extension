@@ -1,10 +1,12 @@
 // CommonJS実行を保ち、型検査時だけ独立moduleとして扱う。
 export type {};
 
-const assert: typeof import("node:assert/strict") = require("node:assert/strict");
-const fs: typeof import("node:fs") = require("node:fs");
+const assert: typeof import("node:assert/strict") = process.getBuiltinModule("node:assert/strict");
+const fs = process.getBuiltinModule("node:fs");
 
-class FakeElement {
+const vm = process.getBuiltinModule("node:vm");
+
+class FakeElement extends EventTarget {
   declare tagName: string;
   declare parentElement: FakeElement | null;
   declare attributes: Map<string, string>;
@@ -12,6 +14,7 @@ class FakeElement {
   declare readOnly: boolean;
   declare disabled: boolean;
   constructor(tagName = "div") {
+    super();
     this.tagName = tagName.toUpperCase();
     this.parentElement = null;
     this.attributes = new Map();
@@ -28,7 +31,7 @@ class FakeElement {
   }
 
   getAttribute(name: string): string | null {
-    return this.attributes.has(name) ? this.attributes.get(name)! : null;
+    return this.attributes.get(name) ?? null;
   }
 
   closest(selector: string): FakeElement | null {
@@ -64,16 +67,17 @@ class FakeTextAreaElement extends FakeElement {
   }
 }
 
-// 合成DOMのconstructor接続だけに型変換を限定。実ブラウザーDOMの証明ではない。
-globalThis.Node = { TEXT_NODE: 3 } as unknown as typeof Node;
-globalThis.HTMLElement = FakeElement as unknown as typeof HTMLElement;
-globalThis.Element = FakeElement as unknown as typeof Element;
-globalThis.HTMLInputElement = FakeInputElement as unknown as typeof HTMLInputElement;
-globalThis.HTMLTextAreaElement = FakeTextAreaElement as unknown as typeof HTMLTextAreaElement;
-
-eval(fs.readFileSync("src/shared/text-replacer.js", "utf8"));
-
-const replaceEngine = globalThis.TextReplaceEngine;
+// Limit the DOM substitutes to the generated script’s own realm.
+const sandbox: { TextReplaceEngine?: TextReplaceEngineApi; [key: string]: unknown } = {
+  Node: { TEXT_NODE: 3 },
+  HTMLElement: FakeElement,
+  Element: FakeElement,
+  HTMLInputElement: FakeInputElement,
+  HTMLTextAreaElement: FakeTextAreaElement,
+};
+vm.runInNewContext(fs.readFileSync("src/shared/text-replacer.js", "utf8"), sandbox);
+const replaceEngine = sandbox.TextReplaceEngine;
+assert.ok(replaceEngine);
 
 const editableRoot = new FakeElement("div");
 editableRoot.setAttribute("contenteditable", "true");
@@ -91,11 +95,11 @@ nestedFalseRoot.parentElement = editableRoot;
 const nestedFalseChild = new FakeElement("span");
 nestedFalseChild.parentElement = nestedFalseRoot;
 
-const textNode = {
+const textNode = Object.assign(new EventTarget(), {
   nodeType: 3,
   nodeValue: "editable text",
   parentElement: editableChild,
-};
+});
 
 const rules = [
   {
@@ -106,11 +110,11 @@ const rules = [
   },
 ];
 
-assert.equal(replaceEngine.isEligibleEditableRoot(editableRoot as unknown as EventTarget), true);
-assert.equal(replaceEngine.isEligibleEditableRoot(skippedEditable as unknown as EventTarget), false);
-assert.equal(replaceEngine.getEditableRoot(editableChild as unknown as EventTarget), editableRoot);
-assert.equal(replaceEngine.getEditableRoot(textNode as unknown as EventTarget), editableRoot);
-assert.equal(replaceEngine.getEditableRoot(nestedFalseChild as unknown as EventTarget), null);
+assert.equal(replaceEngine.isEligibleEditableRoot(editableRoot), true);
+assert.equal(replaceEngine.isEligibleEditableRoot(skippedEditable), false);
+assert.equal(replaceEngine.getEditableRoot(editableChild), editableRoot);
+assert.equal(replaceEngine.getEditableRoot(textNode), editableRoot);
+assert.equal(replaceEngine.getEditableRoot(nestedFalseChild), null);
 assert.equal(replaceEngine.transformOffset("foo tail", 3, rules), 6);
 
 console.log("editable.test.cts passed");

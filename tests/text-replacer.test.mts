@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createContext, runInContext } from "node:vm";
 
-class FakeElement {
+class FakeElement extends EventTarget {
   parentElement: FakeElement | null = null;
   isContentEditable = false;
   readOnly = false;
   disabled = false;
   attributes = new Map<string, string>();
   tagName: string;
-  constructor(tagName = "div") { this.tagName = tagName; }
+  constructor(tagName = "div") { super(); this.tagName = tagName; }
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
   closest(selector: string): FakeElement | null {
     const tags = selector.split(",").map((tag) => tag.trim());
@@ -25,13 +25,15 @@ class FakeElement {
 class FakeInput extends FakeElement { type: string; constructor(type = "text") { super("input"); this.type = type; } }
 class FakeTextarea extends FakeElement { constructor() { super("textarea"); } }
 function enginePage() {
-  const context = createContext({ URL, Node: { TEXT_NODE: 3 }, HTMLElement: FakeElement,
-    HTMLInputElement: FakeInput, HTMLTextAreaElement: FakeTextarea });
+  const sandbox: { TextReplaceEngine?: TextReplaceEngineApi; [key: string]: unknown } = { URL, Node: { TEXT_NODE: 3 }, HTMLElement: FakeElement,
+    HTMLInputElement: FakeInput, HTMLTextAreaElement: FakeTextarea };
+  const context = createContext(sandbox);
   for (const name of ["match-pattern", "text-replacer"]) {
     runInContext(readFileSync(new URL(`../src/shared/${name}.js`, import.meta.url), "utf8"), context);
   }
   // strict検査済み生成scriptを実行した合成VMだけのAPI接続。
-  return context.TextReplaceEngine as TextReplaceEngineApi;
+  assert.ok(sandbox.TextReplaceEngine);
+  return sandbox.TextReplaceEngine;
 }
 function plain(value: unknown): unknown { return JSON.parse(JSON.stringify(value)); }
 
@@ -81,7 +83,7 @@ test("editable root、false境界、除外containerとtext node判定を維持�
   const root = new FakeElement(); root.attributes.set("contenteditable","true"); root.isContentEditable = true;
   const child = new FakeElement("span"); child.parentElement = root;
   // 合成DOMは既存Node/HTMLElementプロパティだけを実装する。
-  const node = {nodeType:3,nodeValue:"hello",parentElement:child} as unknown as Node;
+  const node = Object.assign(new EventTarget(), {nodeType:3,nodeValue:"hello",parentElement:child});
   assert.equal(api.getEditableRoot(node),root);
   assert.equal(api.shouldSkipTextNode(node),false);
   const barrier = new FakeElement(); barrier.attributes.set("contenteditable","false"); barrier.parentElement = root;
@@ -91,4 +93,23 @@ test("editable root、false境界、除外containerとtext node判定を維持�
   assert.equal(api.shouldSkipTextNode(node),true);
   assert.equal(api.shouldSkipTextNode(null),true);
   assert.equal(api.getEditableRoot(null),null);
+});
+
+test("map both selection boundaries through ordered, expanding and contracting literal matches", () => {
+  const api = enginePage();
+  for (const color of ["Blue", "bLUE"]) {
+    const text = color + " edit " + color;
+    for (const to of ["B", "", "Silver", "Glossy blue", "$&!"]) {
+      const rules = [
+        {findText:"blue",replaceText:"Golden",caseSensitive:false},
+        {findText:"Golden",replaceText:to},
+      ];
+      const rendered = api.applyRulesToText(text, rules);
+      assert.equal(rendered, to + " edit " + to);
+      for (const [old, next] of [[0,0], [5,to.length+1], [9,to.length+5], [text.length,rendered.length]]) {
+        assert.equal(api.mapBoundary(text,rules,old,false),next);
+        assert.equal(api.mapBoundary(text,rules,next,true),old);
+      }
+    }
+  }
 });

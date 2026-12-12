@@ -3,6 +3,10 @@ type TextReplaceEngineRule = Partial<Pick<TextReplaceRule, "enabled" | "findText
 type TextReplaceEngineRules = readonly (TextReplaceEngineRule | null | undefined)[];
 // 既存のDOMプロパティ読取りに必要な部分だけを表す。EventTargetには実行時guard後に対応する。
 type TextReplaceNodeTarget = { nodeType?: number; parentElement?: HTMLElement | null };
+// Only these properties are read for a candidate text node.
+type TextReplaceTextNode = Pick<Node, "nodeType" | "nodeValue"> & {
+  parentElement: { closest(selector: string): unknown } | null;
+};
 type TextReplaceSelectionMaps = { text: string; originalToRenderedOffsets: number[]; renderedToOriginalOffsets: number[] };
 type TextReplaceEngineApi = {
   applyRulesToText(text: string, rules: TextReplaceEngineRules): string;
@@ -11,8 +15,9 @@ type TextReplaceEngineApi = {
   getEditableRoot(target: EventTarget | TextReplaceNodeTarget | null | undefined): HTMLElement | null;
   isEligibleField(element: unknown): element is HTMLInputElement | HTMLTextAreaElement;
   isEligibleEditableRoot(element: unknown): boolean;
-  shouldSkipTextNode(node: Node | null | undefined): boolean;
+  shouldSkipTextNode(node: TextReplaceTextNode | null | undefined): boolean;
   buildSelectionMaps(text: string | null | undefined, rules: TextReplaceEngineRules): TextReplaceSelectionMaps;
+  mapBoundary(text: string, rules: TextReplaceEngineRules, offset: number, inverse: boolean): number;
   createIdentityOffsetMap(length: number): number[];
   transformOffset(text: string | null | undefined, offset: number, rules: TextReplaceEngineRules): number;
   transformSelectionRange(text: string, startOffset: number, endOffset: number, rules: TextReplaceEngineRules): { start: number; end: number };
@@ -75,17 +80,17 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
     return next;
   }
 
-  function replaceLiteralText(text: string, findText: string, replaceText: string, caseSensitive: boolean): string {
+  function replaceLiteralText(text: string, findText: string, replaceText: string, caseSensitive: boolean, onMatch?: (source: number, rendered: number) => void): string {
     if (findText === "") {
       return text;
     }
 
-    if (caseSensitive) {
+    if (caseSensitive && !onMatch) {
       return text.split(findText).join(replaceText);
     }
 
-    const foldedText = foldAsciiToLowerCase(text);
-    const foldedNeedle = foldAsciiToLowerCase(findText);
+    const foldedText = caseSensitive ? text : foldAsciiToLowerCase(text);
+    const foldedNeedle = caseSensitive ? findText : foldAsciiToLowerCase(findText);
 
     let searchStart = 0;
     let result = "";
@@ -98,11 +103,46 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
       }
 
       result += text.slice(searchStart, matchIndex);
+      onMatch?.(matchIndex, result.length);
       result += replaceText;
       searchStart = matchIndex + findText.length;
     }
 
     return result;
+  }
+
+  // A route transition can remove one rule while retaining another.
+  // Walk only actual matches on selection boundaries. A prefix-length
+  // lookup is ambiguous when a later match contracts or removes text.
+  function mapBoundary(text: string, rules: TextReplaceEngineRules, offset: number, inverse: boolean) {
+    const steps = [];
+    let value = text;
+    for (const rule of rules) {
+      if (!rule?.findText) continue;
+      const replacement = rule.replaceText ?? "";
+      const matches: { from: number; to: number }[] = [];
+      value = replaceLiteralText(value, rule.findText, replacement, rule.caseSensitive !== false,
+        (source, rendered) => matches.push(inverse ? { from: rendered, to: source } : { from: source, to: rendered }));
+      const left = rule.findText.length;
+      const right = replacement.length;
+      steps.push({ matches, before: inverse ? right : left, after: inverse ? left : right });
+    }
+    if (offset <= 0) return 0;
+    if (offset >= (inverse ? value.length : text.length)) return inverse ? text.length : value.length;
+    if (inverse) steps.reverse();
+    for (const { matches, before, after } of steps) {
+      let delta = 0;
+      for (const { from, to } of matches) {
+        if (offset < from) break;
+        if (offset < from + before) {
+          delta = to + Math.min(offset - from, after) - offset;
+          break;
+        }
+        delta = to + after - (from + before);
+      }
+      offset += delta;
+    }
+    return offset;
   }
 
   function foldAsciiToLowerCase(text: string): string {
@@ -120,7 +160,7 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
     return result;
   }
 
-  function shouldSkipTextNode(node: Node | null | undefined): boolean {
+  function shouldSkipTextNode(node: TextReplaceTextNode | null | undefined): boolean {
     if (!node || node.nodeType !== Node.TEXT_NODE) {
       return true;
     }
@@ -256,12 +296,10 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
       return target;
     }
 
-    if (target && (target as TextReplaceNodeTarget).nodeType === Node.TEXT_NODE) {
-      return (target as TextReplaceNodeTarget).parentElement;
-    }
-
-    if (target && (target as TextReplaceNodeTarget).parentElement instanceof HTMLElement) {
-      return (target as TextReplaceNodeTarget).parentElement as HTMLElement | null;
+    if (target && "parentElement" in target) {
+      if (target.nodeType === Node.TEXT_NODE || target.parentElement instanceof HTMLElement) {
+        return target.parentElement;
+      }
     }
 
     return null;
@@ -275,6 +313,7 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
     isEligibleEditableRoot,
     shouldSkipTextNode,
     buildSelectionMaps,
+    mapBoundary,
     createIdentityOffsetMap,
     transformOffset,
     transformSelectionRange,
