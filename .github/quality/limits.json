@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "uncovered": [],
+  "maximum": {
+    "any": 0,
+    "doubleAssertion": 0,
+    "nonNull": 0,
+    "suppression": 0
+  },
+  "rules": {
+    "@typescript-eslint/no-explicit-any": 0,
+    "@typescript-eslint/no-unsafe-assignment": 0,
+    "@typescript-eslint/no-unsafe-return": 0,
+    "@typescript-eslint/no-unsafe-argument": 0,
+    "@typescript-eslint/no-unsafe-member-access": 0,
+    "@typescript-eslint/no-unsafe-call": 0,
+    "@typescript-eslint/no-unsafe-type-assertion": 0,
+    "@typescript-eslint/no-non-null-assertion": 0,
+    "@typescript-eslint/ban-ts-comment": 0
+  },
+  "projects": {
+    "tsconfig.content.json": [
+      "strict",
+      "exactOptionalPropertyTypes",
+      "noImplicitReturns",
+      "noFallthroughCasesInSwitch",
+      "noImplicitOverride"
+    ],
+    "tsconfig.options.json": [
+      "strict",
+      "exactOptionalPropertyTypes",
+      "noImplicitReturns",
+      "noFallthroughCasesInSwitch",
+      "noImplicitOverride"
+    ],
+    "tsconfig.shared.json": [
+      "strict",
+      "exactOptionalPropertyTypes",
+      "noImplicitReturns",
+      "noFallthroughCasesInSwitch",
+      "noImplicitOverride"
+    ],
+    "tsconfig.test.json": [
+      "strict",
+      "exactOptionalPropertyTypes",
+      "noImplicitReturns",
+      "noFallthroughCasesInSwitch",
+      "noImplicitOverride"
+    ],
+    "tsconfig.tools.json": [
+      "strict",
+      "noUncheckedIndexedAccess",
+      "exactOptionalPropertyTypes",
+      "noImplicitReturns",
+      "noFallthroughCasesInSwitch",
+      "noImplicitOverride",
+      "noPropertyAccessFromIndexSignature"
+    ]
+  }
+}

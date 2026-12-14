@@ -9,6 +9,8 @@
     const textNodeState = new WeakMap();
     const fieldState = new WeakMap();
     const composingTargets = new WeakSet();
+    const compositionChanges = new WeakMap();
+    let observer;
     const editableProcessTimers = new WeakMap();
     let settings = shared.createDefaultSettings();
     let activeRules = [];
@@ -39,16 +41,23 @@
             queueFullScan();
         });
     }
+    function listenForEntryChanges(target) {
+        // The page and the content script have separate JavaScript worlds.
+        if ("navigation" in target && target.navigation instanceof EventTarget) {
+            target.navigation.addEventListener("currententrychange", handleRouteMaybeChanged);
+        }
+    }
     function installRouteListeners() {
+        listenForEntryChanges(globalThis);
         const originalPushState = history.pushState;
         const originalReplaceState = history.replaceState;
-        history.pushState = function pushState() {
-            const result = originalPushState.apply(this, arguments);
+        history.pushState = function pushState(...args) {
+            const result = originalPushState.apply(this, args);
             handleRouteMaybeChanged();
             return result;
         };
-        history.replaceState = function replaceState() {
-            const result = originalReplaceState.apply(this, arguments);
+        history.replaceState = function replaceState(...args) {
+            const result = originalReplaceState.apply(this, args);
             handleRouteMaybeChanged();
             return result;
         };
@@ -61,12 +70,22 @@
             const target = getManagedEditableTarget(event.target);
             if (target) {
                 composingTargets.add(target);
+                compositionChanges.set(target, new Set());
             }
         }, true);
         document.addEventListener("beforeinput", (event) => {
-            const editableRoot = engine.getEditableRoot(event.target);
-            if (editableRoot && !composingTargets.has(editableRoot)) {
-                queueEditableRootProcess(editableRoot);
+            const target = getManagedEditableTarget(event.target);
+            if (!target || composingTargets.has(target))
+                return;
+            handleRouteMaybeChanged();
+            // Restore the selected text before the browser applies the edit.
+            if (engine.isEligibleField(target)) {
+                const state = fieldState.get(target);
+                if (state && rulesChanged(state.rules))
+                    restoreField(target, state, null);
+            }
+            else {
+                processManagedEditableTarget(target);
             }
         }, true);
         document.addEventListener("compositionend", (event) => {
@@ -75,26 +94,28 @@
                 return;
             }
             composingTargets.delete(target);
-            processManagedEditableTarget(target);
+            processManagedEditableTarget(target, event.data ? event : null);
+            compositionChanges.delete(target);
         }, true);
         document.addEventListener("input", (event) => {
             const target = getManagedEditableTarget(event.target);
             if (!target || composingTargets.has(target)) {
                 return;
             }
-            processManagedEditableTarget(target);
+            processManagedEditableTarget(target, event);
         }, true);
         document.addEventListener("change", (event) => {
             const target = getManagedEditableTarget(event.target);
             if (!target) {
                 return;
             }
-            composingTargets.delete(target);
-            processManagedEditableTarget(target);
+            if (!composingTargets.has(target))
+                processManagedEditableTarget(target);
         }, true);
     }
     function installMutationObserver() {
-        const observer = new MutationObserver(() => {
+        observer = new MutationObserver((changes) => {
+            collectChanges(changes);
             handleRouteMaybeChanged();
             queueFullScan();
         });
@@ -109,7 +130,11 @@
             return;
         }
         fieldSyncTimerId = globalThis.setInterval(() => {
-            if (document.hidden || activeRules.length === 0) {
+            if (document.hidden)
+                return;
+            // Also cover engines with no Navigation API and changes while hidden.
+            handleRouteMaybeChanged();
+            if (activeRules.length === 0) {
                 return;
             }
             const root = document.body || document.documentElement;
@@ -130,6 +155,7 @@
             return;
         }
         fullScanTimerId = globalThis.setTimeout(() => {
+            handleRouteMaybeChanged();
             fullScanTimerId = null;
             processSubtree(document.body || document.documentElement);
         }, FULL_SCAN_DELAY_MS);
@@ -144,6 +170,7 @@
         }
         const timerId = globalThis.setTimeout(() => {
             editableProcessTimers.delete(root);
+            handleRouteMaybeChanged();
             processEditableRoot(root);
         }, 0);
         editableProcessTimers.set(root, timerId);
@@ -154,14 +181,143 @@
         }
         return engine.getEditableRoot(target);
     }
-    function processManagedEditableTarget(target) {
+    // The URL can change more than once before a scan. Compare with the
+    // ordered rules that produced this particular value, not the last URL.
+    function rulesChanged(previous) {
+        return previous !== activeRules && (previous.length !== activeRules.length ||
+            previous.some((rule, index) => rule !== activeRules[index]));
+    }
+    function inputData(edit) {
+        return edit && "data" in edit && typeof edit.data === "string" ? edit.data : null;
+    }
+    // If no beforeinput arrived, distinguish a full overwrite from a known
+    // prefix/suffix insertion. Unknown edits take precedence over saved text.
+    function transition(original, shown, current, rules, edit) {
+        const data = inputData(edit);
+        const append = !!(data && shown && current === shown + data);
+        const prepend = !!(data && shown && current === data + shown && !append);
+        const recover = (!edit && current === shown) || append || prepend;
+        const prefix = prepend ? data : "";
+        const suffix = append ? data : "";
+        const source = recover ? prefix + original + suffix : current;
+        const next = engine.applyRulesToText(source, activeRules);
+        const map = (offset) => {
+            let at = offset;
+            if (recover && offset > prefix.length) {
+                const relative = offset - prefix.length;
+                at = prefix.length + (relative >= shown.length
+                    ? original.length + relative - shown.length
+                    : engine.mapBoundary(original, rules, relative, true));
+            }
+            return engine.mapBoundary(source, activeRules, at, false);
+        };
+        return { source, next, map };
+    }
+    function restoreField(field, state, edit) {
+        const current = field.value;
+        const { source, next, map } = transition(state.originalValue, state.lastAppliedValue, current, state.rules, edit);
+        if (activeRules.length) {
+            fieldState.set(field, { rules: activeRules, originalValue: source, lastAppliedValue: next,
+                renderedToOriginalOffsets: engine.buildSelectionMaps(source, activeRules).renderedToOriginalOffsets });
+        }
+        else {
+            fieldState.delete(field);
+        }
+        if (next === current)
+            return;
+        const start = field.selectionStart;
+        const end = field.selectionEnd;
+        const direction = field.selectionDirection ?? "none";
+        field.value = next;
+        if (start !== null && end !== null)
+            field.setSelectionRange(map(start), map(end), direction);
+    }
+    function restoreEditedText(node, next, map) {
+        if (node.nodeValue === next)
+            return;
+        const selection = globalThis.getSelection?.();
+        const anchor = selection?.anchorNode;
+        const focus = selection?.focusNode;
+        if (!selection || !anchor || !focus || (anchor !== node && focus !== node)) {
+            node.nodeValue = next;
+            return;
+        }
+        const start = anchor === node ? map(selection.anchorOffset) : selection.anchorOffset;
+        const end = focus === node ? map(selection.focusOffset) : selection.focusOffset;
+        node.nodeValue = next;
+        selection.setBaseAndExtent(anchor, start, focus, end);
+    }
+    function collectChanges(changes, root, targets) {
+        for (const change of changes) {
+            if (change.type !== "characterData")
+                continue;
+            const node = change.target;
+            if (root?.contains(node))
+                targets?.add(node);
+            const editor = engine.getEditableRoot(node);
+            if (editor)
+                compositionChanges.get(editor)?.add(node);
+        }
+    }
+    function editedNodes(root, nodes, edit) {
+        // An input event may run before the observer callback. Keep composition
+        // records across tasks, and still schedule a scan for unrelated changes.
+        const changed = compositionChanges.get(root) ?? new Set();
+        const changes = observer?.takeRecords() ?? [];
+        if (changes.length) {
+            collectChanges(changes, root, changed);
+            queueFullScan();
+        }
+        if (nodes.some((node) => changed.has(node)))
+            return changed;
+        const data = inputData(edit);
+        if (data) {
+            const matches = nodes.filter((node) => node.nodeValue === data);
+            if (matches.length)
+                return new Set(matches);
+        }
+        const focus = globalThis.getSelection?.()?.focusNode;
+        if (focus?.nodeType === Node.TEXT_NODE && root.contains(focus))
+            return new Set([focus]);
+        // With no identifiable target, avoid reverting a possible user edit.
+        return new Set(nodes);
+    }
+    function restoreEditableRoot(root, edit) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const state = textNodeState.get(node);
+            if (state && rulesChanged(state.rules))
+                nodes.push(node);
+        }
+        if (!nodes.length)
+            return;
+        const edited = edit && editedNodes(root, nodes, edit);
+        for (const node of nodes) {
+            const state = textNodeState.get(node);
+            if (!state)
+                continue;
+            const { source, next, map } = transition(state.originalText, state.lastAppliedText, node.nodeValue ?? "", state.rules, edited?.has(node) ? edit : null);
+            if (activeRules.length) {
+                textNodeState.set(node, { rules: activeRules, originalText: source, lastAppliedText: next });
+            }
+            else {
+                textNodeState.delete(node);
+            }
+            restoreEditedText(node, next, map);
+        }
+    }
+    function processManagedEditableTarget(target, edit = null) {
+        handleRouteMaybeChanged();
         if (engine.isEligibleField(target)) {
-            processField(target);
+            processField(target, edit);
             return;
         }
         const editableRoot = engine.getEditableRoot(target);
         if (editableRoot) {
-            queueEditableRootProcess(editableRoot);
+            restoreEditableRoot(editableRoot, edit);
+            if (activeRules.length)
+                queueEditableRootProcess(editableRoot);
         }
     }
     function processSubtree(root) {
@@ -208,6 +364,9 @@
         if (!engine.isEligibleEditableRoot(root) || composingTargets.has(root)) {
             return;
         }
+        restoreEditableRoot(root, null);
+        if (!activeRules.length)
+            return;
         const selectionState = captureEditableSelection(root);
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         let textWasChanged = false;
@@ -257,6 +416,7 @@
         const currentText = node.nodeValue || "";
         const state = getTextState(node, currentText);
         const nextText = engine.applyRulesToText(state.originalText, activeRules);
+        state.rules = activeRules;
         state.lastAppliedText = nextText;
         textNodeState.set(node, state);
         if (currentText !== nextText) {
@@ -269,6 +429,7 @@
         const previous = textNodeState.get(node);
         if (!previous) {
             return {
+                rules: activeRules,
                 originalText: currentText,
                 lastAppliedText: currentText,
             };
@@ -292,7 +453,7 @@
             }
         }
     }
-    function processField(field) {
+    function processField(field, edit = null) {
         const previousState = fieldState.get(field);
         if (!previousState && activeRules.length === 0) {
             return;
@@ -301,6 +462,10 @@
             return;
         }
         if (!engine.isEligibleField(field) && !previousState) {
+            return;
+        }
+        if (previousState && rulesChanged(previousState.rules)) {
+            restoreField(field, previousState, edit);
             return;
         }
         const currentValue = field.value;
@@ -312,6 +477,7 @@
             : null;
         const nextMaps = engine.buildSelectionMaps(state.originalValue, activeRules);
         const nextValue = nextMaps.text;
+        state.rules = activeRules;
         state.lastAppliedValue = nextValue;
         state.renderedToOriginalOffsets = nextMaps.renderedToOriginalOffsets;
         fieldState.set(field, state);
@@ -323,6 +489,7 @@
         const previous = fieldState.get(field);
         if (!previous) {
             return {
+                rules: activeRules,
                 originalValue: currentValue,
                 lastAppliedValue: currentValue,
                 renderedToOriginalOffsets: engine.createIdentityOffsetMap(currentValue.length),
@@ -335,11 +502,12 @@
         return previous;
     }
     function updateFieldValue(field, nextValue, selectionModel, nextMaps) {
+        const direction = field.selectionDirection ?? "none";
         field.value = nextValue;
         if (selectionModel) {
             const safeStart = Math.min(nextMaps.originalToRenderedOffsets[selectionModel.start], nextValue.length);
             const safeEnd = Math.min(nextMaps.originalToRenderedOffsets[selectionModel.end], nextValue.length);
-            field.setSelectionRange(safeStart, safeEnd);
+            field.setSelectionRange(safeStart, safeEnd, direction);
         }
     }
     function getFieldSelectionModel(state, renderedStart, renderedEnd) {

@@ -1,5 +1,5 @@
-const assert: typeof import("node:assert/strict") = require("node:assert/strict");
-const fs: typeof import("node:fs") = require("node:fs");
+const assert: typeof import("node:assert/strict") = process.getBuiltinModule("node:assert/strict");
+const fs = process.getBuiltinModule("node:fs");
 
 globalThis.URL = URL;
 

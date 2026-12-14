@@ -58,7 +58,7 @@ npm run check
 
 [Issue #4](https://github.com/Special-Rapid/replace-text-extension/issues/4) は共有設定処理の移行です。`settings.ts` からChromeが読むclassic `settings.js` を生成し、`TextReplaceShared` のAPI、`settings` key、設定version 1、既存の省略値と保存形式を維持します。新規ルールの `caseSensitive: false` と旧ルールの省略時 `true` は従前どおりです。
 
-入力は `unknown` とし、既存のobject・array・文字列・boolean確認を維持します。型assertionは、その確認後のプロパティ読取り、確認済みarrayとprimitive、`filter(Boolean)` がrule/nullからnullを除く箇所に限定しています。新しいruntime検証を追加したものではなく、任意のgetterやProxyが安全な保存データであることを保証するものでもありません。
+保存先から受け取る値の型は `unknown` です。オブジェクトや配列であることを確かめてから、各項目が文字列や真偽値などの条件に合うかを調べます。既定値は従来どおりです。ルールの正規化で `null` になった項目は除きます。任意の処理を実行するゲッターや `Proxy` は対象外です。
 
 `loadSettings` はChrome storageから読んだ値を正規化し、`saveSettings` は正規化後の設定1件を保存して同じ値を返します。Chrome APIの失敗は従前どおり呼出元へ伝播します。型検査は生成tool・共有処理と設定回帰テストを含み、生成一致は3件を確認します。Chrome実機・Store公開は別の受入です。
 
@@ -66,13 +66,15 @@ npm run check
 
 [Issue #6](https://github.com/Special-Rapid/replace-text-extension/issues/6) は `text-replacer.ts` を編集元とし、classic `text-replacer.js` と `TextReplaceEngine` のAPIを維持する移行です。ルールの省略値、null要素、URL適用範囲、literal置換、ASCIIのみの大小文字変換、DOM対象とcontenteditableのfalse境界、選択offset mapの既存挙動を保ちます。
 
-ルール型は既存の省略可能な文字列・boolean・URL配列の契約を表し、保存入力の正規化は引き続きsettingsが担当します。DOM型は実Node/HTMLElementとEventTargetの既存guardに対応し、assertionは非標準targetのプロパティ読取りとinstanceof確認後の親elementに限ります。型は任意のgetter・Proxyや不正なルールのruntime安全性を保証しません。`applyRulesToText` は文字列を変換し、null/undefinedをそのまま返す呼出し契約です。
+ルールの文字列、真偽値、URLパターンは省略できます。置換処理はイベントの対象とその親要素を確認し、テキストの判定に必要なプロパティだけを読みます。保存済みの値を正規化するのは設定処理です。型だけでは、実行時に不正なルールを検出できるとは限りません。`applyRulesToText` は文字列を置換し、`null` と `undefined` はそのまま返します。
 
-置換・URL・選択位置・入力type・editable境界の回帰テストをstrict検査して実行します。画面やmanifestを変更せず、Chrome拡張の実機受入は別途残します。
+型、生成結果、既存機能の確認には `npm run check` を使います。[Issue #34](https://github.com/Special-Rapid/replace-text-extension/issues/34) の[ブラウザー試験](tests/README.md)では、`npx --no-install playwright install chromium` でChromiumを導入してから、`npm run qa:browser` を実行します。一時プロファイルで拡張機能を読み込み、設定画面とテスト用ページで、URLだけが変わる遷移、動的なテキスト、入力欄の選択範囲を確認します。この試験では、実際のIMEや普段使うChromeのプロファイル、外部サイトでの動作は未確認です。ブラウザーの再起動と拡張機能の無効化も対象外です。マニフェストと権限は変更していません。
 
-optionsの型検査は `tsconfig.options.json`、固定生成は `build-options.mts` で行います。共有2件の型宣言を参照しますが、更新先はrootの `options.js` だけです。DOMの型接続は同梱 `options.html` の固定ID・template内selectorに対応し、任意DOMのruntime検証を追加していません。既存保存payloadはルールIDを省略し、保存後の正規化で補います。
+設定画面の型検査では `tsconfig.options.json` と共有モジュール2件の型宣言を使います。`build-options.mts` が更新するのはルートの `options.js` だけです。実行時に `options.html` の必須要素とテンプレート内の入力欄やボタンの種類を確認します。保存時はルールIDを省き、保存後の正規化で補います。
 
-content-scriptの型検査は `tsconfig.content.json`、固定生成は `build-content.mts` で行い、共有3件の型を参照して `src/content-script.js` だけを更新します。Node状態・フォーム状態・選択位置・タイマーを型で表し、既存DOM guardを維持します。history wrapperは既存の `arguments` をそのまま渡し、型接続だけを加えています。storage変更通知の値は `unknown` のまま正規化します。実Chromeの注入・IME・選択位置・SPAの受入は未確認です。
+ページ内で動くスクリプトは `tsconfig.content.json` と共有モジュール3件を使います。`build-content.mts` が更新するのは `src/content-script.js` だけです。保存先から届く変更通知の値は `unknown` として扱います。履歴APIには型を付けた可変長引数を渡し、呼び出し時の `this`、引数、戻り値、例外を保ちます。
+
+ページと拡張機能の実行環境は別々です。拡張機能はページの移動時と入力処理の前にURLを確認し、ページの表示中はタイマーでも確認します。ルールの対象外に移ったときは、編集していない部分を原文に戻します。全文を入力し直したのか、表示中の文を編集したのか区別できない場合は、入力値を残します。
 
 ## 設定読込に失敗した場合の保存保護
 
