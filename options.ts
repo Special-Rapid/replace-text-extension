@@ -269,7 +269,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
         );
       }
 
-      card.dataset.ruleId = rule.id;
+      card.dataset['ruleId'] = rule.id;
       elements.rulesList.append(fragment);
     });
   }
@@ -290,6 +290,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
 
     const nextRules = [...state.settings.rules];
     const [rule] = nextRules.splice(fromIndex, 1);
+    if (!rule) return;
     nextRules.splice(toIndex, 0, rule);
     state.settings.rules = nextRules;
     render();

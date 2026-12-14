@@ -12,6 +12,8 @@
     ],
     "types": [],
     "strict": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
     "alwaysStrict": false,
     "rootDir": "src/shared",
     "noEmitOnError": true

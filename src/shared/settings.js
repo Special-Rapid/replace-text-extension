@@ -38,12 +38,12 @@
         return Array.isArray(input);
     }
     function normalizeSettings(input) {
-        if (!hasFields(input) || !isList(input.rules)) {
+        if (!hasFields(input) || !isList(input['rules'])) {
             return createDefaultSettings();
         }
         return {
             version: SETTINGS_VERSION,
-            rules: input.rules.map(normalizeRule).filter((rule) => rule !== null),
+            rules: input['rules'].map(normalizeRule).filter((rule) => rule !== null),
         };
     }
     function normalizeRule(input) {

@@ -89,7 +89,11 @@ function page(saved: Store, options: { pendingGet?: Promise<unknown>; pendingSet
   for (const script of scripts) runInContext(script, context);
   const start = events.get("DOMContentLoaded");
   assert.ok(start);
-  return { element, rule: (index: number) => element("rules-list").children[index], start, save: () => element("save-button").emit("click"), add: () => element("add-rule-button").emit("click") };
+  return { element, rule: (index: number) => {
+    const node = element("rules-list").children[index];
+    assert.ok(node, 'Missing rule ' + index);
+    return node;
+  }, start, save: () => element("save-button").emit("click"), add: () => element("add-rule-button").emit("click") };
 }
 
 test("初期HTMLから読込中まで保存・追加を抑止し、直接eventでも既存値を書かない", async () => {
@@ -181,6 +185,7 @@ test("読込成功後の保存失敗は既存値を保持し、再試行を妨�
 test("無効な対象URLを直すまで正本と入力を保持し、修正後に2件を優先順で保存する", async () => {
   const saved = store();
   const first = existing.rules[0];
+  assert.ok(first);
   const second = {
     ...first, id: "limited", label: "限定ルール", findText: "prefix", replaceText: "",
     matchAllUrls: false, urlPatterns: ["https://example.com/old/*"],
@@ -203,7 +208,7 @@ test("無効な対象URLを直すまで正本と入力を保持し、修正後�
   assert.match(view.element("error-message").textContent, /限定ルール.*無効な URL パターン/u);
   assert.equal(view.element("save-button").disabled, false);
   assert.equal(view.rule(0).querySelector(".rule-errors").children.length, 0);
-  assert.match(view.rule(1).querySelector(".rule-errors").children[0].textContent, /invalid pattern/u);
+  assert.match(view.rule(1).querySelector(".rule-errors").children[0]?.textContent ?? "", /invalid pattern/u);
   assert.equal(view.rule(0).querySelector('[data-field="replaceText"]').value, " bar ");
   const patternsAfterError = view.rule(1).querySelector('[data-field="urlPatterns"]');
   assert.equal(patternsAfterError.value, "invalid pattern");
@@ -244,6 +249,7 @@ const editableControls = [
 
 test("遅い保存中は連打・全編集を抑止し、保存snapshotとルール順を保持する", async () => {
   const saved = store();
+  assert.ok(existing.rules[0]);
   const expected = { version: 1, rules: [existing.rules[0], { ...existing.rules[0], id: "second", label: "2番目", matchAllUrls: false, urlPatterns: ["https://example.com/*"] }] };
   saved.data = plain(expected);
   const gate = deferredSave(); const view = page(saved, { pendingSet: gate.promise });

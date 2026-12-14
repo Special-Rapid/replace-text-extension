@@ -106,7 +106,7 @@ test("map both selection boundaries through ordered, expanding and contracting l
       ];
       const rendered = api.applyRulesToText(text, rules);
       assert.equal(rendered, to + " edit " + to);
-      for (const [old, next] of [[0,0], [5,to.length+1], [9,to.length+5], [text.length,rendered.length]]) {
+      for (const [old, next] of [[0,0], [5,to.length+1], [9,to.length+5], [text.length,rendered.length]] as const) {
         assert.equal(api.mapBoundary(text,rules,old,false),next);
         assert.equal(api.mapBoundary(text,rules,next,true),old);
       }
