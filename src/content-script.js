@@ -33,10 +33,13 @@
     }
     function installStorageListener() {
         chrome.storage.onChanged.addListener((changes, areaName) => {
-            if (areaName !== "local" || !changes[shared.STORAGE_KEY]) {
+            if (areaName !== "local")
+                return;
+            const change = changes[shared.STORAGE_KEY];
+            if (!change) {
                 return;
             }
-            settings = shared.normalizeSettings(changes[shared.STORAGE_KEY].newValue);
+            settings = shared.normalizeSettings(change.newValue);
             activeRules = engine.getMatchingRulesForUrl(settings.rules, currentUrl);
             queueFullScan();
         });
@@ -505,8 +508,8 @@
         const direction = field.selectionDirection ?? "none";
         field.value = nextValue;
         if (selectionModel) {
-            const safeStart = Math.min(nextMaps.originalToRenderedOffsets[selectionModel.start], nextValue.length);
-            const safeEnd = Math.min(nextMaps.originalToRenderedOffsets[selectionModel.end], nextValue.length);
+            const safeStart = Math.min(nextMaps.originalToRenderedOffsets[selectionModel.start] ?? selectionModel.start, nextValue.length);
+            const safeEnd = Math.min(nextMaps.originalToRenderedOffsets[selectionModel.end] ?? selectionModel.end, nextValue.length);
             field.setSelectionRange(safeStart, safeEnd, direction);
         }
     }
@@ -516,8 +519,8 @@
         const safeStart = Math.max(0, Math.min(renderedStart, renderedToOriginalOffsets.length - 1));
         const safeEnd = Math.max(0, Math.min(renderedEnd, renderedToOriginalOffsets.length - 1));
         return {
-            start: renderedToOriginalOffsets[safeStart],
-            end: renderedToOriginalOffsets[safeEnd],
+            start: renderedToOriginalOffsets[safeStart] ?? safeStart,
+            end: renderedToOriginalOffsets[safeEnd] ?? safeEnd,
         };
     }
     function captureEditableSelection(root) {

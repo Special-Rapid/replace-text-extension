@@ -168,8 +168,8 @@
     function transformSelectionRange(text, startOffset, endOffset, rules) {
         const maps = buildSelectionMaps(text, rules);
         return {
-            start: maps.originalToRenderedOffsets[Math.max(0, Math.min(startOffset, text.length))],
-            end: maps.originalToRenderedOffsets[Math.max(0, Math.min(endOffset, text.length))],
+            start: maps.originalToRenderedOffsets[Math.max(0, Math.min(startOffset, text.length))] ?? transformOffset(text, startOffset, rules),
+            end: maps.originalToRenderedOffsets[Math.max(0, Math.min(endOffset, text.length))] ?? transformOffset(text, endOffset, rules),
         };
     }
     function buildSelectionMaps(text, rules) {
@@ -189,7 +189,7 @@
         let originalOffset = 0;
         for (let renderedOffset = 0; renderedOffset <= transformedText.length; renderedOffset += 1) {
             while (originalOffset < originalToRenderedOffsets.length - 1 &&
-                originalToRenderedOffsets[originalOffset] < renderedOffset) {
+                (originalToRenderedOffsets[originalOffset] ?? transformOffset(text, originalOffset, rules)) < renderedOffset) {
                 originalOffset += 1;
             }
             renderedToOriginalOffsets[renderedOffset] = originalOffset;

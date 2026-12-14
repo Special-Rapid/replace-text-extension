@@ -22,6 +22,7 @@ declare var TextReplaceMatchPattern: {
     }
 
     const { scheme, hostPort, path } = match.groups;
+    if (scheme === undefined || hostPort === undefined || path === undefined) return false;
     const parsed = parseHostPort(scheme, hostPort);
     if (!path || !path.startsWith("/")) {
       return false;
@@ -56,6 +57,7 @@ declare var TextReplaceMatchPattern: {
     }
 
     const { scheme, hostPort, path } = match.groups;
+    if (scheme === undefined || hostPort === undefined || path === undefined) return false;
     const parsed = parseHostPort(scheme, hostPort);
     if (!parsed) {
       return false;

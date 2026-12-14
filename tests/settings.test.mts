@@ -91,6 +91,7 @@ test("正規化した設定1件を保存し、保存完了後に同じ値を返�
   await Promise.resolve();
   assert.equal(settled, false);
   assert.equal(view.writes.length, 1);
+  assert.ok(view.writes[0]);
   assert.deepEqual(Object.keys(view.writes[0]), ["settings"]);
   view.releaseSet();
   const result = await pending;
