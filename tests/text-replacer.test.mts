@@ -113,3 +113,47 @@ test("map both selection boundaries through ordered, expanding and contracting l
     }
   }
 });
+
+test("限定ルールは空の一覧では適用せず、複数のうち一つでも一致すれば適用する", () => {
+  const api = enginePage();
+  const scoped = { enabled: true, findText: "blue", matchAllUrls: false };
+  const empty = { ...scoped, urlPatterns: [] };
+  const alternatives = { ...scoped, urlPatterns: ["https://example.com/a/*", "https://example.com/b/*"] };
+  for (const path of ["a", "b", "c"]) {
+    const matches = api.getMatchingRulesForUrl([empty, alternatives], "https://example.com/" + path + "/index");
+    assert.deepEqual(plain(matches), path === "c" ? [] : [alternatives]);
+  }
+});
+
+test("入力欄の無効状態とテキストエリアの読み取り専用状態を個別に除外する", () => {
+  const api = enginePage();
+  const input = new FakeInput();
+  const textarea = new FakeTextarea();
+  input.disabled = true;
+  textarea.readOnly = true;
+  assert.equal(api.isEligibleField(input), false);
+  assert.equal(api.isEligibleField(textarea), false);
+  input.disabled = false;
+  textarea.readOnly = false;
+  assert.equal(api.isEligibleField(input), true);
+  assert.equal(api.isEligibleField(textarea), true);
+});
+
+test("整形済みテキストの子孫と編集不可の要素を除外する", () => {
+  const api = enginePage();
+  const child = new FakeElement("span");
+  const node = Object.assign(new EventTarget(), { nodeType: 3, nodeValue: "blue", parentElement: child });
+  child.parentElement = new FakeElement("pre");
+  assert.equal(api.shouldSkipTextNode(node), true);
+  child.parentElement = new FakeElement("p");
+  assert.equal(api.shouldSkipTextNode(node), false);
+
+  const root = new FakeElement();
+  root.attributes.set("contenteditable", "true");
+  assert.equal(api.isEligibleEditableRoot(root), false);
+  root.isContentEditable = true;
+  assert.equal(api.isEligibleEditableRoot(root), true);
+  // 合成DOMで属性とプロパティを独立させ、属性側の拒否条件も検証する。
+  root.attributes.set("contenteditable", "FaLsE");
+  assert.equal(api.isEligibleEditableRoot(root), false);
+});
