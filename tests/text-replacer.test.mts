@@ -4,6 +4,7 @@ import test from "node:test";
 import { createContext, runInContext } from "node:vm";
 
 class FakeElement extends EventTarget {
+  matches(selector: string) { return selector === ":disabled" && this.disabled; }
   parentElement: FakeElement | null = null;
   isContentEditable = false;
   readOnly = false;

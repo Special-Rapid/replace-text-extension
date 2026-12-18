@@ -7,6 +7,7 @@ const fs = process.getBuiltinModule("node:fs");
 const vm = process.getBuiltinModule("node:vm");
 
 class FakeElement extends EventTarget {
+  matches(selector: string) { return selector === ":disabled" && this.disabled; }
   declare tagName: string;
   declare parentElement: FakeElement | null;
   declare attributes: Map<string, string>;
