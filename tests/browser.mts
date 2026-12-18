@@ -96,6 +96,35 @@ async function state(page: Page, color: string) {
   assert.equal(await page.locator("[type=password]").inputValue(), "Blue");
 }
 
+async function dynamicFields(page: Page) {
+  await page.evaluate(() => {
+    const group = document.createElement("fieldset");
+    group.disabled = true;
+    group.innerHTML =
+      '<legend><input id="legend-field" value="Blue label"></legend>' +
+      '<input id="locked-field" value="Blue locked">' +
+      '<textarea id="locked-notes">Blue notes</textarea>';
+    const regular = document.createElement("input");
+    regular.id = "regular-field";
+    regular.value = "Blue regular";
+    document.body.append(group, regular);
+  });
+  for (const color of ["Silver", "Blue", "Silver"]) {
+    if (color === "Blue") {
+      await page.evaluate(() => history.pushState(null, "", "/out/fields"));
+    } else if (page.url().endsWith("/out/fields")) {
+      await page.goBack();
+    }
+    await page.waitForFunction(
+      (c) => document.querySelector<HTMLInputElement>("#regular-field")?.value === c + " regular",
+      color,
+    );
+    assert.equal(await page.locator("#legend-field").inputValue(), color + " label");
+    assert.equal(await page.locator("#locked-field").inputValue(), "Blue locked");
+    assert.equal(await page.locator("#locked-notes").inputValue(), "Blue notes");
+  }
+}
+
 async function exercise(context: BrowserContext) {
   const page = await context.newPage();
   await page.goto(origin + "/in/initial");
@@ -572,6 +601,7 @@ try {
     });
     await configure(context, optionsPage(root));
     const page = await exercise(context);
+    await dynamicFields(page);
     const runs = [];
     for (const rules of ["scoped", "combined"]) {
       if (rules === "combined") await addGlobalRule(context, optionsPage(root));

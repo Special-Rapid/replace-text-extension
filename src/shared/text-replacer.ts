@@ -186,8 +186,9 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
       return false;
     }
 
+    // :disabled includes inherited fieldset state and the first legend exception.
     if (element instanceof HTMLTextAreaElement) {
-      return !element.readOnly && !element.disabled;
+      return !element.readOnly && !element.matches(":disabled");
     }
 
     if (!(element instanceof HTMLInputElement)) {
@@ -197,7 +198,7 @@ declare var TextReplaceEngine: TextReplaceEngineApi;
     return (
       TEXT_INPUT_TYPES.has(element.type) &&
       !element.readOnly &&
-      !element.disabled
+      !element.matches(":disabled")
     );
   }
 

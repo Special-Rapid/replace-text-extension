@@ -138,6 +138,7 @@ test("a page-only route change without Navigation API is observed before the nex
     },
   ];
   class Field {
+    matches() { return false; }
     type = "text";
     value = "Blue field";
     selectionStart = this.value.length;
