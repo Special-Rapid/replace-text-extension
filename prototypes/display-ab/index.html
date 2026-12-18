@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原文を保つ置換表示のA/B比較</title>
+<link rel="stylesheet" href="style.css">
+<script src="../../src/shared/text-replacer.js" defer></script>
+<script src="prototype.js" defer></script>
+<main>
+  <h1>原文を保つ置換表示</h1>
+  <p>同じサンプルで2つの見え方を比較します。保存・送信はこの画面内の模擬処理です。外部には送りません。</p>
+  <fieldset><legend>表示方式</legend>
+    <label><input type="radio" name="mode" value="a" checked>A：元ページに重ねる</label>
+    <label><input type="radio" name="mode" value="b">B：別の閲覧欄</label>
+  </fieldset>
+  <div class="rules">
+    <label>置換前<input id="find" value="猫"></label>
+    <label>置換後<input id="replacement" value="とても長い名前の猫と、ゆっくり散歩する仲間たち"></label>
+  </div>
+  <p id="mode-note" role="status"></p>
+  <div class="actions">
+    <button id="edit" type="button">原文を編集する</button>
+    <button id="dynamic" type="button">本文を1段落追加する</button>
+    <button id="check" type="button">原文保持を検査する</button>
+  </div>
+  <div id="stage" class="stage mode-a">
+    <section id="source-shell" aria-label="元ページ">
+      <article id="original">
+        <h2>散歩のメモ</h2>
+        <div id="paragraphs">
+          <p>猫と散歩します。途中で公園に寄り、猫と静かに休みます。</p>
+          <p>これは自動保存される本文のサンプルです。猫の名前が長くなっても、元の文章は変えません。</p>
+        </div>
+        <form id="memo-form">
+          <label>件名<input id="subject" name="subject" value="猫の散歩"></label>
+          <label>メモ<textarea id="memo" name="memo" rows="5">猫と散歩します。明日も猫と出かけます。</textarea></label>
+          <label id="rich-label">書式付きメモ</label>
+          <div id="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="rich-label">猫と<strong>公園</strong>に行きます。<span contenteditable="false">猫のタグ</span></div>
+          <button type="submit">原文を模擬送信する</button>
+        </form>
+      </article>
+    </section>
+    <section id="preview" aria-label="置換後の閲覧欄" tabindex="0"><h2>置換後の閲覧欄</h2><div id="rendered"></div></section>
+  </div>
+  <output id="result" aria-live="polite"></output>
+  <details><summary>検査結果・比較時の注意</summary>
+    <p>Aは読み取り専用の表示層で独立して折り返します。入力は「原文を編集する」から戻ります。Bは原文を編集しながら閲覧できます。閲覧欄の選択コピーは表示文、元ページのコピーは原文です。任意サイトのクリック位置や書式を再現する試作ではありません。</p>
+    <p>入力中は表示更新を待ち、確定後に反映します。実OSのIME・スクリーンリーダーの発声は別途確認が必要です。計測はローカルの読取り・置換・描画要求までの時間で、paint時間や本番性能を示しません。</p>
+    <pre id="metrics"></pre>
+    <h2>模擬保存／送信した原文</h2><pre id="payload"></pre>
+  </details>
+  <noscript>JavaScriptを有効にすると比較できます。</noscript>
+</main>
+</html>
