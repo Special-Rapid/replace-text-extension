@@ -89,6 +89,10 @@ The UI supports a fixed light theme and Japanese. Theme/language switching is no
 
 `node --test tests/options.test.mts` runs the actual generated JS with minimal DOM/storage fixtures. It covers failed/pending reads, render exceptions, reload recovery, legitimate empty saves, repeated activation and all-edit rejection during delayed saves, and control restoration/retry after success, rejection, or failure. Minimal DOM tests do not prove real-browser or assistive-technology behavior. Real Chrome extension and Store acceptance remain separate.
 
+## Settings UI
+
+The settings page uses Japanese labels and a light theme. Save is the primary action. Add and reorder are secondary, and delete has a distinct outline. The shared styles in `options.css` reserve one feedback area for two live regions. Switching URL scope preserves the input and its value. After a move, focus follows the rule label. After deletion, focus moves to a neighboring rule or to Add when the list is empty. [Issue #26](https://github.com/Special-Rapid/replace-text-extension/issues/26) covers these controls. Storage, permissions, replacement behavior and recovery stay unchanged.
+
 ## License
 
 This project's code is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses.

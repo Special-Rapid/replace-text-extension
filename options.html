@@ -12,22 +12,23 @@
         <p class="eyebrow">Text Replace Extension</p>
         <h1>置換ルール設定</h1>
         <p class="description">
-          全てのサイト、または指定した URL パターンごとに、表示テキスト、通常のフォーム値、`contenteditable`
-          ベースの入力欄に対する置換ルールを設定します。
+          ページの文章や入力欄の値を、ルールに従って置き換えます。
         </p>
       </header>
 
       <section class="toolbar" aria-label="操作">
-        <button id="add-rule-button" class="primary-button" type="button" disabled>
+        <button id="add-rule-button" class="secondary-button" type="button" disabled>
           ルールを追加
         </button>
-        <button id="save-button" class="secondary-button" type="button" disabled>
+        <button id="save-button" class="primary-button" type="button" disabled>
           保存
         </button>
       </section>
 
-      <p id="status-message" class="status-message" aria-live="polite"></p>
-      <p id="error-message" class="error-message" aria-live="assertive"></p>
+      <div class="feedback">
+        <p id="status-message" class="status-message" aria-live="polite"></p>
+        <p id="error-message" class="error-message" aria-live="assertive"></p>
+      </div>
 
       <section id="rules-list" class="rules-list" aria-label="ルール一覧"></section>
     </main>
