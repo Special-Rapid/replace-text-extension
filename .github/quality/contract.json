@@ -1,0 +1,6 @@
+{
+  "project": "tsconfig.content.json",
+  "type": "ContentHistoryArguments<\"pushState\">[2] | ContentHistoryArguments<\"replaceState\">[2]",
+  "accept": "new URL(\"/in\", location.href)",
+  "reject": "42"
+}

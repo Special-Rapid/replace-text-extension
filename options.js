@@ -4,13 +4,21 @@
     if (!shared || !matchPattern) {
         return;
     }
+    function required(node, kind, name) {
+        if (!(node instanceof kind))
+            throw new Error("Invalid options element (" + name + ")");
+        return node;
+    }
+    function byId(id, kind) {
+        return required(document.getElementById(id), kind, id);
+    }
     const elements = {
-        addRuleButton: document.getElementById("add-rule-button"),
-        saveButton: document.getElementById("save-button"),
-        statusMessage: document.getElementById("status-message"),
-        errorMessage: document.getElementById("error-message"),
-        rulesList: document.getElementById("rules-list"),
-        ruleTemplate: document.getElementById("rule-template"),
+        addRuleButton: byId("add-rule-button", HTMLButtonElement),
+        saveButton: byId("save-button", HTMLButtonElement),
+        statusMessage: byId("status-message", HTMLElement),
+        errorMessage: byId("error-message", HTMLElement),
+        rulesList: byId("rules-list", HTMLElement),
+        ruleTemplate: byId("rule-template", HTMLTemplateElement),
     };
     const STATUS_DISMISS_DELAY_MS = 3000;
     const state = {
@@ -108,21 +116,24 @@
             return;
         }
         state.settings.rules.forEach((rule, index) => {
-            const fragment = elements.ruleTemplate.content.cloneNode(true);
-            const card = fragment.querySelector(".rule-card");
-            const enabledInput = fragment.querySelector('[data-field="enabled"]');
-            const labelInput = fragment.querySelector('[data-field="label"]');
-            const matchAllUrlsInput = fragment.querySelector('[data-field="matchAllUrls"]');
-            const urlPatternsInput = fragment.querySelector('[data-field="urlPatterns"]');
+            const fragment = required(elements.ruleTemplate.content.cloneNode(true), DocumentFragment, "rule-template");
+            function field(selector, kind) {
+                return required(fragment.querySelector(selector), kind, selector);
+            }
+            const card = field(".rule-card", HTMLElement);
+            const enabledInput = field('[data-field="enabled"]', HTMLInputElement);
+            const labelInput = field('[data-field="label"]', HTMLInputElement);
+            const matchAllUrlsInput = field('[data-field="matchAllUrls"]', HTMLInputElement);
+            const urlPatternsInput = field('[data-field="urlPatterns"]', HTMLTextAreaElement);
             const urlPatternsField = urlPatternsInput.closest(".field");
             const urlPatternsHint = fragment.querySelector('[data-role="url-pattern-hint"]');
-            const findTextInput = fragment.querySelector('[data-field="findText"]');
-            const replaceTextInput = fragment.querySelector('[data-field="replaceText"]');
-            const caseSensitiveInput = fragment.querySelector('[data-field="caseSensitive"]');
-            const moveUpButton = fragment.querySelector('[data-action="move-up"]');
-            const moveDownButton = fragment.querySelector('[data-action="move-down"]');
-            const removeButton = fragment.querySelector('[data-action="remove"]');
-            const errorList = fragment.querySelector(".rule-errors");
+            const findTextInput = field('[data-field="findText"]', HTMLInputElement);
+            const replaceTextInput = field('[data-field="replaceText"]', HTMLInputElement);
+            const caseSensitiveInput = field('[data-field="caseSensitive"]', HTMLInputElement);
+            const moveUpButton = field('[data-action="move-up"]', HTMLButtonElement);
+            const moveDownButton = field('[data-action="move-down"]', HTMLButtonElement);
+            const removeButton = field('[data-action="remove"]', HTMLButtonElement);
+            const errorList = field(".rule-errors", HTMLElement);
             enabledInput.checked = rule.enabled;
             labelInput.value = rule.label;
             matchAllUrlsInput.checked = rule.matchAllUrls !== false;
@@ -148,16 +159,20 @@
             matchAllUrlsInput.addEventListener("change", () => {
                 if (!canEdit())
                     return;
+                const currentRule = state.settings.rules.find((current) => current.id === rule.id);
+                if (!currentRule)
+                    return;
                 const patch = {
                     matchAllUrls: matchAllUrlsInput.checked,
                 };
-                if (!matchAllUrlsInput.checked && rule.urlPatterns.length === 0) {
+                if (!matchAllUrlsInput.checked && currentRule.urlPatterns.length === 0) {
                     patch.urlPatterns = [shared.DEFAULT_URL_PATTERN];
                 }
-                state.validationErrors.delete(rule.id);
                 elements.errorMessage.textContent = "";
                 updateRule(rule.id, patch);
-                render();
+                urlPatternsInput.value = (patch.urlPatterns || currentRule.urlPatterns).join("\n");
+                syncUrlPatternsField(matchAllUrlsInput.checked, urlPatternsInput, urlPatternsField, urlPatternsHint);
+                clearRuleError(rule.id, card, errorList);
             });
             urlPatternsInput.addEventListener("input", () => {
                 if (!canEdit())
@@ -192,6 +207,7 @@
                 state.validationErrors.delete(rule.id);
                 state.settings.rules = state.settings.rules.filter((currentRule) => currentRule.id !== rule.id);
                 render();
+                focusRuleLabel(Math.min(index, state.settings.rules.length - 1));
                 setStatus("ルールを削除しました。");
             });
             moveUpButton.addEventListener("click", () => {
@@ -217,7 +233,7 @@
                     return item;
                 }));
             }
-            card.dataset.ruleId = rule.id;
+            card.dataset['ruleId'] = rule.id;
             elements.rulesList.append(fragment);
         });
     }
@@ -233,9 +249,12 @@
         clearMessages();
         const nextRules = [...state.settings.rules];
         const [rule] = nextRules.splice(fromIndex, 1);
+        if (!rule)
+            return;
         nextRules.splice(toIndex, 0, rule);
         state.settings.rules = nextRules;
         render();
+        focusRuleLabel(toIndex);
         setStatus("ルールの優先順を更新しました。");
     }
     function validateSettings(settings) {
@@ -265,8 +284,9 @@
         if (valid) {
             return { valid: true, summary: "", byRule };
         }
-        if (byRule.size === 1) {
-            const [ruleId, messages] = byRule.entries().next().value;
+        const firstError = byRule.entries().next();
+        if (byRule.size === 1 && !firstError.done) {
+            const [ruleId, messages] = firstError.value;
             const index = settings.rules.findIndex((rule) => rule.id === ruleId);
             const label = formatRuleLabel(settings.rules[index], index);
             return {
@@ -324,11 +344,16 @@
     }
     function focusLastRuleLabel() {
         const cards = elements.rulesList.querySelectorAll(".rule-card");
-        const lastCard = cards[cards.length - 1];
-        if (!(lastCard instanceof HTMLElement)) {
+        focusRuleLabel(cards.length - 1);
+    }
+    function focusRuleLabel(index) {
+        const cards = elements.rulesList.querySelectorAll(".rule-card");
+        const card = cards[index];
+        if (!(card instanceof HTMLElement)) {
+            elements.addRuleButton.focus();
             return;
         }
-        const input = lastCard.querySelector('[data-field="label"]');
+        const input = card.querySelector('[data-field="label"]');
         if (input instanceof HTMLInputElement) {
             input.focus();
         }

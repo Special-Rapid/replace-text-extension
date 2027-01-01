@@ -1,20 +1,25 @@
 declare var TextReplaceEngine: { applyRulesToText(text: string, rules: { findText: string; replaceText: string; caseSensitive: boolean }[]): string };
 (() => {
-  const element = <T extends HTMLElement>(id: string) => {
+  const element = (id: string) => {
     const node = document.getElementById(id);
     if (!node) throw new Error(`要素が見つかりません: ${id}`);
-    return node as T;
+    return node;
+  };
+  const control = <T extends HTMLElement>(id: string, kind: new () => T) => {
+    const node = element(id);
+    if (!(node instanceof kind)) throw new Error(id);
+    return node;
   };
   const original = element("original");
   const shell = element("source-shell");
   const stage = element("stage");
   const preview = element("preview");
   const rendered = element("rendered");
-  const edit = element<HTMLButtonElement>("edit");
-  const find = element<HTMLInputElement>("find");
-  const replacement = element<HTMLInputElement>("replacement");
-  const form = element<HTMLFormElement>("memo-form");
-  const result = element<HTMLOutputElement>("result");
+  const edit = control("edit", HTMLButtonElement);
+  const find = control("find", HTMLInputElement);
+  const replacement = control("replacement", HTMLInputElement);
+  const form = control("memo-form", HTMLFormElement);
+  const result = control("result", HTMLOutputElement);
   const metrics = element("metrics");
   const note = element("mode-note");
   let mode = "a";
@@ -22,20 +27,22 @@ declare var TextReplaceEngine: { applyRulesToText(text: string, rules: { findTex
   let composing = false;
   let scheduled = false;
   let saved = "";
-  let submitted = "";
+  let submitted: ReturnType<typeof snapshot> | null = null;
   let originalMutations = 0;
   const durations: number[] = [];
   const originalNodes = [...original.querySelectorAll("*")];
-  const read = () => JSON.stringify({
+  const snapshot = () => ({
     html: original.innerHTML,
     text: original.textContent,
     values: [...original.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input,textarea")].map(n => n.value),
     form: [...new FormData(form)],
     rich: element("rich").innerHTML,
   });
+  const read = () => JSON.stringify(snapshot());
   const save = () => {
-    saved = read();
-    element("payload").textContent = JSON.stringify({ saved: JSON.parse(saved), submitted: submitted ? JSON.parse(submitted) : null }, null, 2);
+    const current = snapshot();
+    saved = JSON.stringify(current);
+    element("payload").textContent = JSON.stringify({ saved: current, submitted }, null, 2);
   };
   const observer = new MutationObserver(records => {
     originalMutations += records.length;
@@ -61,10 +68,11 @@ declare var TextReplaceEngine: { applyRulesToText(text: string, rules: { findTex
       fragment.append(block);
     }
     rendered.replaceChildren(fragment);
-    durations.push(performance.now() - started);
+    const elapsed = performance.now() - started;
+    durations.push(elapsed);
     if (durations.length > 100) durations.shift();
     if (read() !== before) throw new Error("表示処理が原文を変更しました");
-    metrics.textContent = `方式 ${mode.toUpperCase()} / 直近 ${durations.at(-1)!.toFixed(2)}ms / 保持サンプル ${durations.length} / 原文の変更通知 ${originalMutations}`;
+    metrics.textContent = `方式 ${mode.toUpperCase()} / 直近 ${elapsed.toFixed(2)}ms / 保持サンプル ${durations.length} / 原文の変更通知 ${originalMutations}`;
   }
   function schedule() {
     if (scheduled || composing) return;
@@ -92,7 +100,7 @@ declare var TextReplaceEngine: { applyRulesToText(text: string, rules: { findTex
   original.addEventListener("compositionend", () => { composing = false; save(); schedule(); });
   original.addEventListener("input", () => { save(); schedule(); });
   form.addEventListener("submit", event => {
-    event.preventDefault(); submitted = read(); save(); result.textContent = DISPLAY_AB_JA.sent;
+    event.preventDefault(); submitted = snapshot(); save(); result.textContent = DISPLAY_AB_JA.sent;
   });
   element("dynamic").addEventListener("click", () => {
     const p = document.createElement("p"); p.textContent = DISPLAY_AB_JA.dynamic;

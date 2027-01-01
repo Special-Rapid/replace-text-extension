@@ -1,5 +1,9 @@
 {
   "compilerOptions": {
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
     "target": "ES2022",
     "module": "None",
     "lib": [
@@ -8,6 +12,8 @@
     ],
     "types": [],
     "strict": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
     "alwaysStrict": false,
     "rootDir": "src/shared",
     "noEmitOnError": true

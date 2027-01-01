@@ -8,23 +8,38 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
     return;
   }
 
+  function required<T extends Node>(node: Node | null, kind: new () => T, name: string): T {
+    if (!(node instanceof kind)) throw new Error("Invalid options element (" + name + ")");
+    return node;
+  }
+
+  function byId<T extends HTMLElement>(id: string, kind: new () => T): T {
+    return required(document.getElementById(id), kind, id);
+  }
+
   const elements = {
-    addRuleButton: document.getElementById("add-rule-button") as HTMLButtonElement,
-    saveButton: document.getElementById("save-button") as HTMLButtonElement,
-    statusMessage: document.getElementById("status-message") as HTMLElement,
-    errorMessage: document.getElementById("error-message") as HTMLElement,
-    rulesList: document.getElementById("rules-list") as HTMLElement,
-    ruleTemplate: document.getElementById("rule-template") as HTMLTemplateElement,
+    addRuleButton: byId("add-rule-button", HTMLButtonElement),
+    saveButton: byId("save-button", HTMLButtonElement),
+    statusMessage: byId("status-message", HTMLElement),
+    errorMessage: byId("error-message", HTMLElement),
+    rulesList: byId("rules-list", HTMLElement),
+    ruleTemplate: byId("rule-template", HTMLTemplateElement),
   };
 
   const STATUS_DISMISS_DELAY_MS = 3000;
 
-  const state = {
+  const state: {
+    settings: TextReplaceSettings;
+    settingsLoaded: boolean;
+    saving: boolean;
+    validationErrors: Map<string, string[]>;
+    statusTimerId: number | null;
+  } = {
     settings: shared.createDefaultSettings(),
     settingsLoaded: false,
     saving: false,
     validationErrors: new Map<string, string[]>(),
-    statusTimerId: null as number | null,
+    statusTimerId: null,
   };
 
   document.addEventListener("DOMContentLoaded", init);
@@ -123,22 +138,25 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
     }
 
     state.settings.rules.forEach((rule, index) => {
-      const fragment = elements.ruleTemplate.content.cloneNode(true) as DocumentFragment;
-      const card = fragment.querySelector<HTMLElement>(".rule-card")!;
+      const fragment = required(elements.ruleTemplate.content.cloneNode(true), DocumentFragment, "rule-template");
+      function field<T extends HTMLElement>(selector: string, kind: new () => T): T {
+        return required(fragment.querySelector(selector), kind, selector);
+      }
+      const card = field(".rule-card", HTMLElement);
 
-      const enabledInput = fragment.querySelector<HTMLInputElement>('[data-field="enabled"]')!;
-      const labelInput = fragment.querySelector<HTMLInputElement>('[data-field="label"]')!;
-      const matchAllUrlsInput = fragment.querySelector<HTMLInputElement>('[data-field="matchAllUrls"]')!;
-      const urlPatternsInput = fragment.querySelector<HTMLTextAreaElement>('[data-field="urlPatterns"]')!;
+      const enabledInput = field('[data-field="enabled"]', HTMLInputElement);
+      const labelInput = field('[data-field="label"]', HTMLInputElement);
+      const matchAllUrlsInput = field('[data-field="matchAllUrls"]', HTMLInputElement);
+      const urlPatternsInput = field('[data-field="urlPatterns"]', HTMLTextAreaElement);
       const urlPatternsField = urlPatternsInput.closest(".field");
       const urlPatternsHint = fragment.querySelector('[data-role="url-pattern-hint"]');
-      const findTextInput = fragment.querySelector<HTMLInputElement>('[data-field="findText"]')!;
-      const replaceTextInput = fragment.querySelector<HTMLInputElement>('[data-field="replaceText"]')!;
-      const caseSensitiveInput = fragment.querySelector<HTMLInputElement>('[data-field="caseSensitive"]')!;
-      const moveUpButton = fragment.querySelector<HTMLButtonElement>('[data-action="move-up"]')!;
-      const moveDownButton = fragment.querySelector<HTMLButtonElement>('[data-action="move-down"]')!;
-      const removeButton = fragment.querySelector<HTMLButtonElement>('[data-action="remove"]')!;
-      const errorList = fragment.querySelector<HTMLElement>(".rule-errors")!;
+      const findTextInput = field('[data-field="findText"]', HTMLInputElement);
+      const replaceTextInput = field('[data-field="replaceText"]', HTMLInputElement);
+      const caseSensitiveInput = field('[data-field="caseSensitive"]', HTMLInputElement);
+      const moveUpButton = field('[data-action="move-up"]', HTMLButtonElement);
+      const moveDownButton = field('[data-action="move-down"]', HTMLButtonElement);
+      const removeButton = field('[data-action="remove"]', HTMLButtonElement);
+      const errorList = field(".rule-errors", HTMLElement);
 
       enabledInput.checked = rule.enabled;
       labelInput.value = rule.label;
@@ -171,18 +189,21 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
 
       matchAllUrlsInput.addEventListener("change", () => {
         if (!canEdit()) return;
+        const currentRule = state.settings.rules.find((current) => current.id === rule.id);
+        if (!currentRule) return;
         const patch: OptionsRulePatch = {
           matchAllUrls: matchAllUrlsInput.checked,
         };
 
-        if (!matchAllUrlsInput.checked && rule.urlPatterns.length === 0) {
+        if (!matchAllUrlsInput.checked && currentRule.urlPatterns.length === 0) {
           patch.urlPatterns = [shared.DEFAULT_URL_PATTERN];
         }
 
-        state.validationErrors.delete(rule.id);
         elements.errorMessage.textContent = "";
         updateRule(rule.id, patch);
-        render();
+        urlPatternsInput.value = (patch.urlPatterns || currentRule.urlPatterns).join("\n");
+        syncUrlPatternsField(matchAllUrlsInput.checked, urlPatternsInput, urlPatternsField, urlPatternsHint);
+        clearRuleError(rule.id, card, errorList);
       });
 
       urlPatternsInput.addEventListener("input", () => {
@@ -219,6 +240,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
           (currentRule) => currentRule.id !== rule.id
         );
         render();
+        focusRuleLabel(Math.min(index, state.settings.rules.length - 1));
         setStatus("ルールを削除しました。");
       });
 
@@ -251,7 +273,7 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
         );
       }
 
-      card.dataset.ruleId = rule.id;
+      card.dataset['ruleId'] = rule.id;
       elements.rulesList.append(fragment);
     });
   }
@@ -272,9 +294,11 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
 
     const nextRules = [...state.settings.rules];
     const [rule] = nextRules.splice(fromIndex, 1);
+    if (!rule) return;
     nextRules.splice(toIndex, 0, rule);
     state.settings.rules = nextRules;
     render();
+    focusRuleLabel(toIndex);
     setStatus("ルールの優先順を更新しました。");
   }
 
@@ -310,8 +334,9 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
       return { valid: true, summary: "", byRule };
     }
 
-    if (byRule.size === 1) {
-      const [ruleId, messages] = byRule.entries().next().value!;
+    const firstError = byRule.entries().next();
+    if (byRule.size === 1 && !firstError.done) {
+      const [ruleId, messages] = firstError.value;
       const index = settings.rules.findIndex((rule) => rule.id === ruleId);
       const label = formatRuleLabel(settings.rules[index], index);
       return {
@@ -379,12 +404,18 @@ type OptionsRulePatch = Partial<Omit<TextReplaceRule, "id">>;
 
   function focusLastRuleLabel() {
     const cards = elements.rulesList.querySelectorAll(".rule-card");
-    const lastCard = cards[cards.length - 1];
-    if (!(lastCard instanceof HTMLElement)) {
+    focusRuleLabel(cards.length - 1);
+  }
+
+  function focusRuleLabel(index: number) {
+    const cards = elements.rulesList.querySelectorAll(".rule-card");
+    const card = cards[index];
+    if (!(card instanceof HTMLElement)) {
+      elements.addRuleButton.focus();
       return;
     }
 
-    const input = lastCard.querySelector('[data-field="label"]');
+    const input = card.querySelector('[data-field="label"]');
     if (input instanceof HTMLInputElement) {
       input.focus();
     }
