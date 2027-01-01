@@ -4,6 +4,8 @@
 
 A Chrome-compatible browser extension that replaces text on the current page.
 
+The development-only [display A/B prototype](prototypes/display-ab/README.md) compares an overlay and a separate reading pane while preserving the artificial source data. It is not integrated into the extension and does not resolve the shipped content-writing behavior in Issue #19.
+
 ## Features
 
 - Manage replacement rules on the options page.
